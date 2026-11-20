@@ -1,0 +1,104 @@
+{
+ "schema": 1,
+ "runId": "review",
+ "title": "Synthetic harness review",
+ "audience": "customer",
+ "level": "public",
+ "headline": [
+  "Escaped tool results add about 30% to one prompt.",
+  "A turn takes 5.0 s; their goal: p95 under 5 s."
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "severity": "high",
+   "title": "Tool results are sent escaped"
+  }
+ ],
+ "recommendations": [
+  {
+   "id": "R1",
+   "priority": "now",
+   "effort": "S",
+   "title": "Send tool results as UTF-8 text"
+  },
+  {
+   "id": "R2",
+   "priority": "next",
+   "effort": "M",
+   "title": "Keep the shared prompt prefix cacheable"
+  }
+ ],
+ "links": [
+  {
+   "title": "NIM docs",
+   "url": "https://docs.nvidia.com/nim/x"
+  },
+  {
+   "title": "Synthetic Serving documentation",
+   "url": "https://docs.nvidia.com/synthetic/serving"
+  }
+ ],
+ "stacks": [
+  {
+   "id": "synthetic-serving",
+   "name": "Synthetic Serving",
+   "recommendations": [
+    "R2"
+   ]
+  }
+ ],
+ "practices": {
+  "version": "2026-10-31",
+  "checked": 16,
+  "gaps": 6,
+  "met": 10,
+  "notSeen": 27,
+  "rules": {
+   "TD-01": "gap",
+   "TD-02": "gap",
+   "TD-04": "not-seen",
+   "TD-05": "gap",
+   "TD-06": "not-seen",
+   "TD-07": "not-seen",
+   "TD-08": "not-seen",
+   "TD-09": "met",
+   "TD-10": "not-seen",
+   "TD-11": "not-seen",
+   "TD-13": "not-seen",
+   "TR-01": "met",
+   "TR-02": "gap",
+   "TR-03": "not-seen",
+   "TR-04": "met",
+   "TR-06": "met",
+   "SK-01": "not-seen",
+   "SK-02": "not-seen",
+   "SK-03": "not-seen",
+   "SK-04": "not-seen",
+   "SK-05": "not-seen",
+   "SK-06": "not-seen",
+   "SK-07": "gap",
+   "SK-08": "not-seen",
+   "SK-09": "not-seen",
+   "SP-01": "not-seen",
+   "SP-02": "met",
+   "SP-05": "gap",
+   "SP-07": "not-seen",
+   "SP-08": "met",
+   "CX-01": "met",
+   "CX-02": "met",
+   "CX-03": "met",
+   "CX-05": "not-seen",
+   "CX-06": "not-seen",
+   "CX-07": "not-seen",
+   "CX-08": "not-seen",
+   "CX-09": "not-seen",
+   "MC-05": "not-seen",
+   "MC-06": "not-seen",
+   "SF-03": "not-seen",
+   "SF-04": "not-seen",
+   "SF-08": "met"
+  }
+ },
+ "analysisSha256": "b6d397aab279df443d50e1e780db9ccd8f60970265c7b9efa84b0ccfd6c7f292"
+}

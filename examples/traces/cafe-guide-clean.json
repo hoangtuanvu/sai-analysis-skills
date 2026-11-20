@@ -1,0 +1,99 @@
+{
+ "id": "trace-clean-001",
+ "name": "synthetic-plan",
+ "timestamp": "2026-01-05T09:00:00.000Z",
+ "latency": 1.0,
+ "sessionId": "session-synthetic",
+ "userId": "user-synthetic",
+ "public": false,
+ "input": {
+  "user_query": {
+   "role": "user",
+   "content": "What changed last week?"
+  }
+ },
+ "output": {
+  "output": "Three cafés nearby."
+ },
+ "metadata": {
+  "ls_integration": "deepagents",
+  "versions": "{'deepagents': '0.0.1'}"
+ },
+ "totalCost": 0.002,
+ "observations": [
+  {
+   "id": "cc-root-span-0001",
+   "parentObservationId": null,
+   "type": "SPAN",
+   "name": "turn",
+   "startTime": "2026-01-05T09:00:00.000Z",
+   "endTime": "2026-01-05T09:00:01.000Z",
+   "level": "DEFAULT",
+   "statusMessage": null,
+   "input": null,
+   "output": null,
+   "model": null,
+   "latency": 1.0,
+   "metadata": {
+    "resourceAttributes": {
+     "service.name": "cafe-agent"
+    },
+    "scope": {
+     "name": "langfuse-sdk",
+     "version": "4.0"
+    }
+   }
+  },
+  {
+   "id": "cc-clean-gen-0001",
+   "parentObservationId": "cc-root-span-0001",
+   "type": "GENERATION",
+   "name": "ChatModel",
+   "startTime": "2026-01-05T09:00:00.050Z",
+   "endTime": "2026-01-05T09:00:00.950Z",
+   "level": "DEFAULT",
+   "statusMessage": null,
+   "input": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "You help travellers."
+     },
+     {
+      "role": "user",
+      "content": "cafés?"
+     }
+    ]
+   },
+   "output": {
+    "content": "Three cafés nearby."
+   },
+   "model": "vendor/model-x",
+   "latency": 0.9,
+   "metadata": {
+    "resourceAttributes": {
+     "service.name": "cafe-agent"
+    },
+    "scope": {
+     "name": "langfuse-sdk",
+     "version": "4.0"
+    }
+   },
+   "timeToFirstToken": 0.3,
+   "modelParameters": {
+    "temperature": 0.2,
+    "max_tokens": 512
+   },
+   "calculatedTotalCost": 0.002,
+   "promptTokens": 400,
+   "completionTokens": 20,
+   "totalTokens": 420,
+   "usageDetails": {
+    "input": 100,
+    "input_cache_read": 300,
+    "output": 20,
+    "total": 420
+   }
+  }
+ ]
+}

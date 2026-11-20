@@ -1,0 +1,14 @@
+# Review output quotes the traces it reviews: keep reviews in trace-reviews/ (or outside the repo), never in git.
+trace-reviews/
+
+# Python and tooling.
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Editors and OS.
+.DS_Store
+.idea/
+.vscode/

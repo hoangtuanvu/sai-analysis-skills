@@ -1,0 +1,49 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 5 of 12 stacks fit "quality"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+beta-retrieve | beta | application | Beta Retrieve
+    what: Finds the passages an answer rests on.
+    doc: https://docs.nvidia.com/beta-retrieve/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Answers cite nothing the user asked about.
+        how: Embeds the question and the passages.
+    not for: Questions a search engine already answers.
+    source: NVIDIA, Beta Retrieve overview, https://docs.nvidia.com/beta-retrieve/overview
+beta-index | ga | application | Beta Index
+    what: Builds an index over embeddings.
+    doc: https://docs.nvidia.com/beta-index/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Searches over many documents are slow.
+        how: Keeps the search on the GPU.
+    fit: Time to first token on long prompts (latency-ttft)
+        signal: The first token comes late on a long prompt.
+        how: Shortens the prompt with fewer, closer passages.
+    not for: A few hundred documents.
+    source: NVIDIA, Beta Index overview, https://docs.nvidia.com/beta-index/overview
+beta-rerank | early-access | application | Beta Rerank
+    what: Orders the passages a search found.
+    doc: https://docs.nvidia.com/beta-rerank/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Many passages come back and few are used.
+        how: Scores each passage against the question at low latency.
+    fit: Document understanding (PDF, tables, charts) (documents)
+        signal: PDF tables lose their rows.
+        how: Reads a table as a table.
+    not for: Answers that need no passages.
+    source: NVIDIA, Beta Rerank overview, https://docs.nvidia.com/beta-rerank/overview
+epsilon-eval | ga | application | Epsilon Eval
+    what: Scores the answers an agent gives.
+    doc: https://docs.nvidia.com/epsilon-eval/overview
+    fit: Observability and evaluation of agents (observability)
+        signal: Nothing says whether answers got better.
+        how: Scores answer quality on a fixed set.
+    not for: A set nobody has labeled.
+    source: NVIDIA, Epsilon Eval overview, https://docs.nvidia.com/epsilon-eval/overview
+gamma-adapters | ga | data-model | Gamma Adapters
+    component of: beta-retrieve
+    what: Adapts an embedding model to a domain.
+    doc: https://docs.nvidia.com/gamma-adapters/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Domain terms retrieve the wrong passages.
+        how: Hands the adapter training to the model owners.
+    not for: A domain with no examples.
+    source: NVIDIA, Gamma Adapters overview, https://docs.nvidia.com/gamma-adapters/overview

@@ -1,0 +1,122 @@
+title: Synthetic harness review
+level: public
+audience: customer
+summary:
+- Escaped tool results add about 30% to one prompt.
+- 'A turn takes {{traces[0].timing.total|s}}; their goal: p95 under 5 s.'
+harness:
+  narrative: A plan engine runs an agent loop.
+  lanes:
+  - name: Plan engine
+    steps:
+    - label: Code node
+      note: rewrites paths
+  - name: Agent loop
+    loop: true
+    steps:
+    - label: Model
+      finding: F1
+    - label: Tools
+  components: []
+  unknowns:
+  - what happens before the graph starts
+findings:
+- id: F1
+  title: Tool results are sent escaped
+  dimension: context
+  severity: high
+  confidence: confirmed
+  detail: The second call carries {{traces[0].llm_calls[1].composition.escape_overhead|int}}
+    escape tokens.
+  evidence:
+  - trace: flagged
+    observation: gen-client-0002
+    metric: traces[0].llm_calls[1].escapes
+  - trace: flagged
+    flag: escaped-tool-results
+  - trace: flagged
+    flag: truncated-tool-output
+  - trace: flagged
+    flag: error-in-history
+  - trace: flagged
+    flag: pii-in-trace
+recommendations:
+- id: R1
+  title: Send tool results as UTF-8 text
+  priority: now
+  effort: S
+  addresses:
+  - F1
+  steps:
+  - Decode the content blocks before the model call.
+  expected: About a third fewer prompt tokens on tool-heavy turns.
+  stack: none
+  stack_why: 'The fix is in the agent''s own client code: no NVIDIA product changes
+    how it serializes tool results.'
+  nvidia:
+  - url: https://docs.nvidia.com/nim/x
+    title: NIM docs
+    why: fits
+- id: R2
+  title: Keep the shared prompt prefix cacheable
+  priority: next
+  effort: M
+  addresses:
+  - F1
+  steps:
+  - Keep the system prompt and the tool list first, in a fixed order.
+  expected: More of each prompt is read from the cache.
+  stack:
+  - id: synthetic-serving
+    how: Serves each call from the prefix it already holds.
+questions:
+- Which client serialises tool results?
+suggestions:
+- id: S1
+  kind: action
+  text: Share R1 with their team.
+  reason: It fixes the biggest cost.
+  addresses:
+  - R1
+  owner: Vu
+  due: '2026-11-06'
+practices:
+- id: TD-04
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: TD-06
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: TD-07
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: TD-10
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: SK-03
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: SK-08
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: SK-09
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: SP-01
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: SP-07
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: CX-05
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: CX-07
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: CX-08
+  status: not-seen
+  note: The traces don't hold what this rule needs.
+- id: SF-03
+  status: not-seen
+  note: The traces don't hold what this rule needs.

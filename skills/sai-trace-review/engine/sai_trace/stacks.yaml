@@ -1,0 +1,1340 @@
+# The NVIDIA application stack a trace review weighs for every recommendation: what each product is, the problems a
+# trace can show that it fits, and what it doesn't fit. stacks.py loads and validates it.
+#
+# How an entry gets in, and stays honest:
+# - An entry says no more than its sources. A claim the research could not confirm on the page (listed under "Verify on
+#   the page" in the research behind this catalog, which isn't part of this kit) stays out, or is named under `not_for`
+#   as unconfirmed. A version, a date or a speedup is stated only where a source gives it.
+# - `maturity` is NVIDIA's own label for the product (ga, beta, early-access, preview, deprecated), as the research read
+#   it on NVIDIA's pages. Where it read none, the value is `unlabeled`: a 0.x version, a calendar version or a released
+#   model doesn't make a label. The report shows a label for every value but ga and unlabeled, so a pre-GA product that
+#   NVIDIA does label carries its label. A part takes its parent's label unless NVIDIA labels it separately.
+# - `signal` is our own heuristic over the digest, not NVIDIA's words: a flag's code or a digest field in backticks
+#   (`low-cache`, `cache_ratio`), with thresholds to tune on real reviews. A need that shows only in the engagement and
+#   not in a trace says so. `not_for` lines are ours too, unless a source gives them.
+# - `problem` is one of the `problems` below, each with the label that `stacks` shows beside it and that a search reads
+#   ("guardrails" finds what fits `safety`). `how` says what the product does for that problem, as its sources do.
+# - `doc` is the entry's main documentation page: one of its `sources`, on NVIDIA's documentation sites (docs, developer
+#   and build.nvidia.com, and github.com/NVIDIA, NVIDIA-NeMo, ai-dynamo and NVIDIA-AI-Blueprints). `sources` are
+#   NVIDIA's own public pages: nvidia.com and its subdomains, those GitHub organizations, github.com/rapidsai and
+#   huggingface.co/nvidia. `date` is the page's own date where the research recorded one, else the day the research
+#   saw it; a comment says which: "read whole" is a whole page, "search extract" only what a search showed
+#   (2026-11-02).
+# - A source's `title` names the page for a reader: the report links a `doc` by it, so it is the product's name and what
+#   the page is ("NVIDIA NIM Operator release notes", "NVIDIA Dynamo on GitHub"), not a repository path, a site's name
+#   after a bar or a dash, or a "(README)". A release-notes page is the `doc` only where none of the entry's own sources
+#   is its main documentation page.
+# - `owner`: `application` for what the user's scope covers; `data-model` for model and data work that other teams own,
+#   which a recommendation frames as a handoff.
+# - `retired` lists a product NVIDIA has retired or renamed, with what to use instead: a review never proposes it. Where
+#   NVIDIA names no replacement, `replaced_by` is [] and the note says so: we don't offer one of our own.
+# Source: the stack-fit research of 2026-11-02, which isn't part of this kit. A new version gets a new `version` date.
+version: "2026-11-02"
+reviewed: "2026-11-02"
+
+# The trace-visible problems a fit can answer, by id, each with its label, in the order `stacks` lists them. A fit names one of them, and
+# each is named by at least one fit.
+problems:
+  latency-ttft: Time to first token on long prompts
+  latency-decode: Decode speed per call
+  prefix-cache: Prefix and KV cache reuse across calls
+  system-prompt: Long or repeated system prompts and tool schemas
+  context-growth: Context that grows turn by turn
+  tool-calling: Tool-calling reliability
+  structured-output: Structured output that parses
+  retrieval: Retrieval quality (embedding, reranking, extraction)
+  safety: Safety, guardrails and jailbreaks
+  observability: Observability and evaluation of agents
+  cost-throughput: Cost and throughput at scale
+  routing: Multi-model routing
+  deployment: Deployment on Kubernetes or new clusters
+  speech: Speech recognition, synthesis and voice agents
+  vision-video: Vision and video understanding
+  documents: Document understanding (PDF, tables, charts)
+
+stacks:
+
+  # Serving and inference
+
+  - id: nim-llm
+    name: NVIDIA NIM for LLMs and VLMs
+    what: >-
+      Containers that serve an LLM or VLM behind an OpenAI-compatible API, each image packaging one inference engine
+      (vLLM or SGLang) with NVIDIA optimizations.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/nim/large-language-models/2.1.4/about-nim-llm/overview.html
+    fits:
+      - problem: tool-calling
+        signal: >-
+          A self-hosted open model returns tool calls as JSON inside the message content with no tool_calls, or
+          `tool-errors` show malformed arguments on that model.
+        how: >-
+          Serve with --enable-auto-tool-choice and the model's --tool-call-parser (vLLM) or the parser alone (SGLang) so
+          calls come back as tool_calls; the client still converts MCP tools to the OpenAI tools array.
+      - problem: latency-decode
+        signal: >-
+          The median `decode_tps` is under ~30 on a self-hosted model while `completion_tokens` per call exceed ~500.
+        how: >-
+          Turn on speculative decoding with NIM_SPECDEC_ENABLE, NIM_SPECDEC_ARGS and NIM_DRAFT_MODEL_PATH (for example
+          an EAGLE3 draft); unset leaves the choice to the profile.
+      - problem: vision-video
+        signal: >-
+          Images or document pages go to a hosted VLM that the customer must bring on premises.
+        how: >-
+          NIM for LLM and VLM serves vision language models, such as Nemotron 3.5 Super VL, behind the same
+          OpenAI-compatible API.
+      - problem: deployment
+        signal: >-
+          Not visible in a trace alone: the engagement is a new or air-gapped cluster, and the trace shows several
+          self-hosted model endpoints.
+        how: >-
+          Documented targets include Kubernetes, OpenShift and air-gapped deployment; pair it with NIM Operator on
+          Kubernetes.
+      - problem: observability
+        signal: >-
+          Failing calls on a self-hosted model can't be reproduced because the trace lacks the raw request.
+        how: >-
+          Payload capture (NIM_CAPTURE_ENABLE with a sample_rate in NIM_CAPTURE_ARGS) records a share of requests at the
+          server; check the privacy rules first.
+    not_for:
+      - Hosted frontier APIs the customer doesn't run.
+      - "Prompt, tool-schema or context-management problems: the fix is in the harness."
+      - >-
+        Prefix caching or structured generation as NIM 2.x features: the catalog holds no 2.x page for either (only the
+        1.x docs show them), so don't promise them.
+    sources:
+      - title: "NVIDIA NIM for LLM and VLM Documentation (2.1.4)"
+        url: https://docs.nvidia.com/nim/large-language-models/2.1.4/about-nim-llm/overview.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Tool Calling and MCP Integration"
+        url: https://docs.nvidia.com/nim/large-language-models/latest/advanced-use-cases/tool-calling-and-mcp.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Environment Variables — NIM for LLM and VLM"
+        url: https://docs.nvidia.com/nim/large-language-models/latest/reference/environment-variables.html
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+
+  - id: nim-operator
+    name: NVIDIA NIM Operator
+    what: >-
+      Kubernetes operator that lets cluster administrators run LLM, embedding and other models as NIM microservices,
+      caching models with NIMCache and running them with NIMService; it supports KServe.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/nim-operator/latest/release-notes.html
+    fits:
+      - problem: deployment
+        signal: >-
+          Not visible in a trace alone: the engagement is a new Kubernetes cluster, and the trace shows the agent
+          depends on several self-hosted model endpoints (LLM, embedding, reranking).
+        how: >-
+          NIMCache pre-caches model weights and NIMService runs each NIM, with a KServe option.
+    not_for:
+      - Hosted model endpoints the customer doesn't run.
+      - "Multi-node LLM serving that Dynamo's own Kubernetes operator manages (inference: one manager per model)."
+    sources:
+      - title: "NVIDIA NIM Operator release notes"
+        url: https://docs.nvidia.com/nim-operator/latest/release-notes.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page's own date wasn't found
+      - title: "KServe Support on NIM Operator"
+        url: https://docs.nvidia.com/nim-operator/latest/kserve.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the title only
+      - title: "Infrastructure Layer Software — NVIDIA AI Enterprise"
+        url: https://docs.nvidia.com/ai-enterprise/software/latest/infrastructure-software.html
+        publisher: NVIDIA
+        date: "2026-08-10"      # the page's date; read whole on 2026-10-23
+
+  - id: dynamo
+    name: NVIDIA Dynamo
+    what: >-
+      Open-source distributed inference framework that coordinates vLLM, SGLang or TensorRT-LLM workers across nodes
+      with KV-aware routing, disaggregated serving, KV cache offload and an SLA-driven planner.
+    maturity: ga
+    owner: application
+    doc: https://github.com/ai-dynamo/dynamo
+    fits:
+      - problem: cost-throughput
+        signal: >-
+          A self-hosted model serves many concurrent agent sessions and GPU cost per trace dominates, or the slowest
+          traces take several times the median `latency_s`.
+        how: >-
+          Run the model's engine as Dynamo workers with KV-aware routing and disaggregated prefill and decode, size the
+          pools with the Planner, and measure before and after with AIPerf.
+      - problem: deployment
+        signal: >-
+          Not visible in a trace alone: the engagement is self-hosted multi-node serving of a very large model (for
+          example a 550B-parameter MoE such as Nemotron 3 Ultra) on a new Kubernetes cluster.
+        how: >-
+          Dynamo ships a Kubernetes operator with frontend and planner images; recipes cover Nemotron 3 Ultra on B200
+          and H200 layouts, and Grove adds topology-aware serving.
+    not_for:
+      - Hosted model APIs (the customer doesn't run the serving stack).
+      - Single-GPU or low-concurrency deployments.
+      - Workloads with no shared prefixes, where cache overlap is near zero and load decides.
+      - "Harness problems such as prompts whose first tokens change on every call: fix those first (rulebook CX-01)."
+    sources:
+      - title: "NVIDIA Dynamo on GitHub"
+        url: https://github.com/ai-dynamo/dynamo
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+      - title: "Scale and Serve Generative AI | NVIDIA Dynamo"
+        url: https://www.nvidia.com/en-us/ai/dynamo/
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+      - title: "Dynamo v1.6.0"
+        url: https://docs.nvidia.com/dynamo/reference/releases/v1-6-0
+        publisher: NVIDIA
+        date: "2026-10-22"      # the release's date; search extract
+
+  - id: dynamo-kv-router
+    name: Dynamo KV-aware router
+    component_of: dynamo
+    what: >-
+      Routes each request to the worker whose KV cache already holds most of its prompt, weighed against load.
+    maturity: ga
+    owner: application
+    doc: https://github.com/ai-dynamo/dynamo
+    fits:
+      - problem: prefix-cache
+        signal: >-
+          On self-hosted serving with two or more replicas, most calls in a trace share a long prefix (system prompt
+          plus tools over ~10K tokens) yet the median `cache_ratio` is under 0.5 (the `low-cache` flag).
+        how: >-
+          Cache-overlap routing sends each turn to the worker that holds the prefix blocks, so the shared prefix isn't
+          prefilled again on another replica.
+      - problem: system-prompt
+        signal: >-
+          On self-hosted serving, the prompt composition (system and tool_schemas) is many thousand tokens and is resent
+          on every call of a multi-turn session, as when `prompt-heavy` fires on short outputs.
+        how: >-
+          With a prefix-stable prompt (rulebook CX-01), the router keeps a session's calls on the worker that already
+          caches that prefix.
+      - problem: latency-ttft
+        signal: >-
+          On self-hosted serving, the median `ttft_s` is over 2 s on calls with `prompt_tokens` over 30K where most of
+          the prompt repeats the previous call.
+        how: >-
+          Repeated prefill becomes cache hits. Dynamo's README claims about 2x faster TTFT for KV-aware routing: a
+          vendor figure to measure on the customer's traffic, never an expected effect to quote.
+    not_for:
+      - Hosted model APIs (the customer doesn't run the serving stack).
+      - A single replica, where there is no routing choice.
+      - Workloads with no shared prefixes, where cache overlap is near zero and load decides.
+    sources:
+      - title: "Glossary (Dynamo 1.5.1)"
+        url: https://docs.nvidia.com/dynamo/v1.5.1/reference/glossary
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+      - title: "NVIDIA Dynamo on GitHub"
+        url: https://github.com/ai-dynamo/dynamo
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+
+  - id: dynamo-disaggregated-serving
+    name: Dynamo disaggregated serving
+    component_of: dynamo
+    what: >-
+      Runs prefill and decode in separate worker pools that scale independently, moving KV between them with NIXL.
+    maturity: ga
+    owner: application
+    doc: https://github.com/ai-dynamo/dynamo
+    fits:
+      - problem: latency-ttft
+        signal: >-
+          On self-hosted serving, the agentic shape of long inputs and short outputs (for example `prompt_tokens` over
+          30K with `completion_tokens` under 500), with `ttft_s` rising under concurrency while `decode_tps` holds.
+        how: >-
+          Dedicated prefill capacity shortens TTFT without touching decode; conditional disaggregation keeps a request
+          local when its cache overlap or the prefill load makes that cheaper.
+      - problem: cost-throughput
+        signal: >-
+          On self-hosted serving, long-prefill agent calls and long-decode generations share the same GPUs, with TTFT
+          spikes when other sessions decode.
+        how: >-
+          Size prefill and decode workers to the workload's input and output ratio (xPyD) and let the Planner adjust
+          them against TTFT targets.
+    not_for:
+      - Hosted model APIs (the customer doesn't run the serving stack).
+      - Small models on one GPU with low concurrency.
+    sources:
+      - title: "NVIDIA Dynamo on GitHub"
+        url: https://github.com/ai-dynamo/dynamo
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+      - title: "Glossary (Dynamo 1.5.1)"
+        url: https://docs.nvidia.com/dynamo/v1.5.1/reference/glossary
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+      - title: "Scale and Serve Generative AI | NVIDIA Dynamo"
+        url: https://www.nvidia.com/en-us/ai/dynamo/
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+
+  - id: dynamo-kvbm
+    name: Dynamo KV Block Manager (KVBM)
+    component_of: dynamo
+    what: >-
+      Offloads KV cache blocks from GPU memory to CPU memory, SSD and remote storage so prefixes stay reusable instead
+      of being recomputed.
+    maturity: ga
+    owner: application
+    doc: https://github.com/ai-dynamo/dynamo
+    fits:
+      - problem: prefix-cache
+        signal: >-
+          On self-hosted serving, after an idle gap (user think time or a long tool call) the next call of a session has
+          `cached_tokens` near 0 although its prefix is unchanged.
+        how: >-
+          Evicted blocks wait in CPU memory, SSD or remote storage and are reloaded instead of recomputed by prefill.
+      - problem: context-growth
+        signal: >-
+          On self-hosted serving, `prompt_tokens` climb turn by turn past ~100K across many concurrent sessions.
+        how: >-
+          Tiered KV capacity keeps long sessions' blocks reusable beyond GPU memory; it doesn't shrink the context, so
+          pair it with compaction in the harness.
+    not_for:
+      - Hosted model APIs (the customer doesn't run the serving stack).
+      - Short single-turn requests, which have no prefix to reload.
+    sources:
+      - title: "Glossary (Dynamo 1.5.1)"
+        url: https://docs.nvidia.com/dynamo/v1.5.1/reference/glossary
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+      - title: "NVIDIA Dynamo on GitHub"
+        url: https://github.com/ai-dynamo/dynamo
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+
+  - id: dynamo-planner
+    name: Dynamo Planner
+    component_of: dynamo
+    what: >-
+      SLA-driven autoscaler for the prefill and decode worker pools.
+    maturity: ga
+    owner: application
+    doc: https://github.com/ai-dynamo/dynamo
+    fits:
+      - problem: cost-throughput
+        signal: >-
+          Not visible in a trace alone: the customer's own self-hosted serving shows latency breaches at traffic peaks
+          and idle GPUs off-peak; the traces show `latency_s` well above its median in the slowest traces.
+        how: >-
+          The Planner scales the prefill and decode pools against latency targets, so capacity follows traffic instead
+          of a fixed allocation.
+    not_for:
+      - Hosted model APIs (the customer doesn't run the serving stack).
+      - Fixed, steady traffic on a fixed GPU allocation.
+    sources:
+      - title: "NVIDIA Dynamo on GitHub"
+        url: https://github.com/ai-dynamo/dynamo
+        publisher: NVIDIA
+        date: "2026-10-15"      # read whole
+
+  - id: tensorrt-llm
+    name: NVIDIA TensorRT-LLM
+    what: >-
+      NVIDIA's open-source library that accelerates and optimizes LLM inference, and one of the three engines Dynamo
+      runs.
+    maturity: unlabeled
+    owner: application
+    doc: https://developer.nvidia.com/tensorrt
+    fits:
+      - problem: latency-decode
+        signal: >-
+          A self-hosted open model on Hopper or Blackwell with a low `decode_tps` on long outputs.
+        how: >-
+          Run the TensorRT-LLM backend, directly or as a Dynamo worker, with the model's NVFP4 or FP8 checkpoint and
+          speculative decoding, such as the multi-token-prediction heads of Nemotron 3 Super and Ultra.
+      - problem: cost-throughput
+        signal: >-
+          GPU cost per trace dominates on a self-hosted model.
+        how: >-
+          Compare the TensorRT-LLM backend with the vLLM and SGLang backends on the same traffic through Dynamo before
+          switching engines.
+    not_for:
+      - "Teams without inference engineers: consume it through NIM or Dynamo images (inference)."
+      - Hosted APIs.
+      - Edge devices, which have TensorRT Edge-LLM.
+    sources:
+      - title: "NVIDIA TensorRT"
+        url: https://developer.nvidia.com/tensorrt
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+      - title: "Releases · NVIDIA/TensorRT-LLM"
+        url: https://github.com/NVIDIA/TensorRT-LLM/releases
+        publisher: NVIDIA
+        date: "2026-10-22"      # the newest release on the page, a pre-release; search extract
+
+  - id: dynamo-triton
+    name: NVIDIA Dynamo-Triton (formerly Triton Inference Server)
+    what: >-
+      Inference server for models across TensorRT, PyTorch, ONNX, OpenVINO, Python and RAPIDS FIL, part of the NVIDIA
+      Dynamo Platform since 2025-03-18.
+    maturity: ga
+    owner: application
+    doc: https://developer.nvidia.com/dynamo-triton
+    fits:
+      - problem: cost-throughput
+        signal: >-
+          Tool spans call in-house non-LLM models (classifiers, detectors, encoders) behind ad-hoc web servers, and
+          those spans dominate the `tools` timing bucket.
+        how: >-
+          Serve those models from one Dynamo-Triton server, with the framework backend each needs, on shared GPUs.
+    not_for:
+      - "Large-scale LLM serving: use Dynamo or NIM."
+      - Hosted model APIs (the customer doesn't run the serving stack).
+    sources:
+      - title: "NVIDIA Dynamo-Triton"
+        url: https://developer.nvidia.com/dynamo-triton
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "NVIDIA Triton Inference Server (docs)"
+        url: https://docs.nvidia.com/triton-inference-server/
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the title only
+      - title: "Triton Inference Server for Every AI Workload"
+        url: https://www.nvidia.com/en-us/ai/dynamo-triton/
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+
+  # Retrieval and documents
+
+  - id: nemo-retriever-library
+    name: NeMo Retriever Library (formerly nv-ingest)
+    what: >-
+      Document extraction that splits files into pages, classifies text, tables, charts and infographics, extracts them
+      with NIMs into JSON, and can embed and store them.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/nemo/retriever/latest/extraction/overview/
+    fits:
+      - problem: documents
+        signal: >-
+          Retrieval or file tool results carry PDF text with collapsed tables, missing chart content or OCR noise, and
+          answers about tables are wrong.
+        how: >-
+          Extract pages with the page-element, table-structure, graphic-element and OCR NIMs (or Nemotron Parse) into
+          structured JSON before chunking and embedding.
+      - problem: retrieval
+        signal: >-
+          `repeated-tool-calls` on a search tool: the agent re-searches the same question because chunks lack structure
+          or metadata.
+        how: >-
+          Structured chunks with metadata, with optional embedding and vector-database storage.
+    not_for:
+      - Sources that already parse cleanly, such as plain text or simple HTML.
+      - Corpora small enough to place in the context.
+    sources:
+      - title: "NeMo Retriever Library Overview"
+        url: https://docs.nvidia.com/nemo/retriever/latest/extraction/overview/
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+      - title: "NVIDIA/NeMo-Retriever (README)"
+        url: https://github.com/NVIDIA/NeMo-Retriever
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: nemotron-retriever-nims
+    name: Nemotron Retriever embedding and reranking NIMs
+    what: >-
+      Nemotron embedding models (Nemotron 3.5 Embed 1B and 8B, multimodal over text and document images; Nemotron 3
+      Embed 1B) and the llama-nemotron-rerank-1b-v2 reranker, served as NeMo Retriever NIMs.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/nim/nemo-retriever/embedding/2.4/release-notes.html
+    fits:
+      - problem: retrieval
+        signal: >-
+          Retrieval results return many chunks (top-k of 10 or more) that the answer barely uses, or `large-tool-result`
+          on retrieval inflates `prompt_tokens`.
+        how: >-
+          Add the reranker NIM (llama-nemotron-rerank-1b-v2) after first-stage search and pass fewer, better chunks to
+          the model.
+      - problem: retrieval
+        signal: >-
+          Questions in one language over documents in another, or misses on evidence held in charts, tables or page
+          images.
+        how: >-
+          The Embedding NIM serves Nemotron 3.5 Embed 1B and 8B for text and document images; Nemotron 3 Embed 1B covers
+          34 languages.
+      - problem: cost-throughput
+        signal: >-
+          Embedding calls dominate ingestion time or query latency at volume.
+        how: >-
+          Embedding NIM 2.4 supports MIG for the 1B model and float, int8 or uint8 embedding outputs.
+    not_for:
+      - "Exact-match lookups on IDs or codes: use hybrid or keyword search."
+      - Wrong answers caused by stale or missing source documents.
+      - "Claims for Nemotron 3.5 Rerank 8B or Nemotron 3.5 Parse as NIMs: no NIM page for either was found."
+    sources:
+      - title: "NeMo Retriever Embedding NIM 2.4 release notes"
+        url: https://docs.nvidia.com/nim/nemo-retriever/embedding/2.4/release-notes.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page's own date wasn't found
+      - title: "nemotron-3.5-embed-8b Model by NVIDIA"
+        url: https://build.nvidia.com/nvidia/nemotron-3_5-embed-8b
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Nemotron-3-Embed-1B-BF16 (Model Overview)"
+        url: https://docs.api.nvidia.com/nim/reference/nvidia-nemotron-3-embed-1b
+        publisher: NVIDIA
+        date: "2026-07-16"      # the page's date; read whole on 2026-10-20
+      - title: "nvidia/llama-nemotron-rerank-1b-v2 (API reference)"
+        url: https://docs.api.nvidia.com/nim/reference/nvidia-llama-nemotron-rerank-1b-v2
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: nemotron-parse
+    name: Nemotron Parse
+    what: >-
+      Small vision-encoder-decoder models that parse page images. Nemotron Parse 2.0 emits text, element classes and
+      bounding boxes, convertible to markdown, HTML, LaTeX, JSON or CSV.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/nemo/retriever/latest/extraction/overview/
+    fits:
+      - problem: documents
+        signal: >-
+          Scanned PDFs or page images go to a general LLM or VLM just to transcribe them, or extracted text loses table
+          and formula structure.
+        how: >-
+          Parse pages into text with element classes and bounding boxes, convertible to markdown, HTML, LaTeX, JSON or
+          CSV, directly or as a NeMo Retriever Library extraction method.
+    not_for:
+      - Born-digital text that parses cleanly.
+      - Images that aren't documents.
+    sources:
+      - title: "NeMo Retriever Library Overview"
+        url: https://docs.nvidia.com/nemo/retriever/latest/extraction/overview/
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+      - title: "NVIDIA-Nemotron-Parse-2.0 (model card)"
+        url: https://huggingface.co/nvidia/NVIDIA-Nemotron-Parse-2.0
+        publisher: NVIDIA
+        date: "2026-08-03"      # the card's date; read whole on 2026-10-20
+
+  - id: cuvs
+    name: NVIDIA cuVS
+    what: >-
+      GPU library for vector index build and search (CAGRA, IVF-Flat, IVF-PQ and brute force), used by Milvus GPU
+      indexes and Faiss.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/cuvs/
+    fits:
+      - problem: retrieval
+        signal: >-
+          Retrieval latency: retrieval spans take a large share of the `tools` timing bucket (for example over 200 ms
+          median) over a large vector corpus, or index rebuilds delay fresh data.
+        how: >-
+          Build and search the index on the GPU through the customer's vector database (Milvus GPU indexes) or Faiss; an
+          index built on the GPU can also be searched on CPU.
+    not_for:
+      - "Relevance problems: cuVS changes speed and the recall trade-off, not what embeddings mean."
+      - Small corpora that CPU HNSW already serves fast.
+      - Searches that need a top-k above the GPU index caps (1024 or 2048 in Milvus).
+    sources:
+      - title: "NVIDIA cuVS"
+        url: https://docs.nvidia.com/cuvs/
+        publisher: NVIDIA
+        date: "2026-10-13"      # read whole
+      - title: "Enhancing GPU-Accelerated Vector Search in Faiss with NVIDIA cuVS"
+        url: https://developer.nvidia.com/blog/enhancing-gpu-accelerated-vector-search-in-faiss-with-nvidia-cuvs
+        publisher: NVIDIA
+        date: "2026-10-13"      # read whole
+
+  - id: rag-blueprint
+    name: NVIDIA RAG Blueprint
+    what: >-
+      Self-deployed reference RAG pipeline with Nemotron embedding and reranking NIMs, NeMo Retriever extraction, hybrid
+      search, agentic RAG, per-stage tracing and evaluation.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/rag/latest
+    fits:
+      - problem: retrieval
+        signal: >-
+          A home-grown RAG tool with dense-only search and no reranker; answers cite irrelevant passages or none, with
+          several search calls per question.
+        how: >-
+          Reuse the blueprint's retrieval: Nemotron embed and rerank NIMs, hybrid dense and sparse search, query
+          decomposition for multi-hop questions, or agentic RAG for ambiguous ones.
+      - problem: observability
+        signal: >-
+          One opaque retrieval span, so retrieval, reranking and generation latency can't be told apart.
+        how: >-
+          Per-stage OpenTelemetry spans (query-rewriter, retriever, context-reranker, llm-stream) and Prometheus metrics
+          such as retrieval_time_ms, llm_ttft_ms and rag_ttft_ms.
+      - problem: observability
+        signal: >-
+          No evaluation exists for the agent's knowledge tool.
+        how: >-
+          Ragas answer accuracy, context relevancy and response groundedness, plus recall at k of 1, 3, 5 and 10, from
+          the blueprint's evaluation guide.
+      - problem: documents
+        signal: >-
+          The knowledge base is PDFs with tables and charts.
+        how: >-
+          Ingest through NeMo Retriever Library with the page-element, table-structure, graphic-element and OCR NIMs.
+    not_for:
+      - Agents whose problem isn't retrieval.
+      - "Customers who want a hosted product: it is self-deployed."
+      - Agentic RAG together with guardrails, query decomposition or VLM inference, which aren't supported together.
+    sources:
+      - title: "NVIDIA RAG Blueprint Documentation"
+        url: https://docs.nvidia.com/rag/latest
+        publisher: NVIDIA
+        date: "2026-10-25"      # read whole
+      - title: "Observability Setup for NVIDIA RAG Blueprint"
+        url: https://docs.nvidia.com/rag/latest/observability.html
+        publisher: NVIDIA
+        date: "2026-10-25"      # read whole
+      - title: "NVIDIA RAG Blueprint Evaluation Guide"
+        url: https://docs.nvidia.com/rag/latest/evaluate.html
+        publisher: NVIDIA
+        date: "2026-10-25"      # read whole
+
+  # Agents: observe, evaluate, govern
+
+  - id: nemo-relay
+    name: NVIDIA NeMo Relay (formerly NeMo Flow)
+    what: >-
+      Agent execution runtime that wraps tool and LLM calls in scopes, lifecycle events and middleware, and exports
+      OpenTelemetry, ATIF and ATOF traces; the named successor for the NeMo Agent Toolkit's observability, middleware
+      and governance.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/nemo/relay/about-nemo-relay/overview
+    fits:
+      - problem: observability
+        signal: >-
+          Traces can't attribute time to a step: `untraced-gap` fires, tool spans are missing, or there is no
+          `session_id` to tell where a session starts and ends, so cost and failures can't be assigned.
+        how: >-
+          Instrument the agent with Relay's managed tool and LLM calls; its observability plugin exports OpenTelemetry
+          traces, logs and metrics, ATIF trajectories or ATOF events (LangChain, LangGraph, Deep Agents and OpenClaw
+          integrations).
+      - problem: tool-calling
+        signal: >-
+          `repeated-tool-calls` or blind retries after tool errors, with no policy around tool calls.
+        how: >-
+          Relay middleware can block, sanitize, transform, route, retry or replace tool and LLM calls in one place.
+      - problem: prefix-cache
+        signal: >-
+          `low-cache` on a hosted provider that supports prompt caching, with a stable prefix but no cache breakpoints
+          set.
+        how: >-
+          The Adaptive plugin's Adaptive Cache Governor plans prompt-cache breakpoints for supported providers, rolled
+          out as a configuration change.
+    not_for:
+      - "Production paths that need a 1.0 dependency: its releases were 0.x when last checked."
+      - Customers whose existing tracing already answers the review's questions.
+      - "Naming the providers the Adaptive Cache Governor supports: which ones it supports wasn't established."
+      - "Promising that Langfuse ingests Relay's OpenTelemetry export directly: that wasn't verified."
+    sources:
+      - title: "NeMo Relay overview"
+        url: https://docs.nvidia.com/nemo/relay/about-nemo-relay/overview
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Observability — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/configure-plugins/observability/about
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Adaptive — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/configure-plugins/adaptive/about
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Release highlights (NeMo Flow is now NeMo Relay)"
+        url: https://docs.nvidia.com/nemo/relay/dev/about-nemo-relay/release-notes/highlights
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: nemo-helix
+    name: NVIDIA NeMo Helix (formerly NeMo Platform)
+    what: >-
+      Open-source control plane to evaluate, optimize and harden production agents (eval suites, insights from traces,
+      guardrails, red-teaming, prompt optimization, routing), through a CLI, REST APIs or a Python SDK.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/nemo-helix/documentation/home
+    fits:
+      - problem: observability
+        signal: >-
+          Recurring failures with no eval suite behind them; no judge or task metrics.
+        how: >-
+          Run evaluations (Harbor suites, NeMo Gym environments, LLM-as-judge, deterministic, agentic and RAG metrics)
+          and experiments through one CLI or SDK.
+      - problem: observability
+        signal: >-
+          Large trace volumes nobody reviews; recurring failures found only by hand.
+        how: >-
+          The NeMo Analyst runs over an agent's traces in Helix Intake and files evidence-backed Insights, on demand or
+          on a schedule, for review in NeMo Studio.
+      - problem: safety
+        signal: >-
+          Jailbreak or prompt-injection attempts in user turns or tool results, or `pii-in-trace`.
+        how: >-
+          Harden with guardrails (content safety, jailbreak detection, PII redaction), garak red-teaming and the
+          agent-hardening CLI (synth, run, war-game).
+      - problem: system-prompt
+        signal: >-
+          Prompts and sampling parameters tuned by hand with no measured search.
+        how: >-
+          Prompt optimization and hyperparameter search with Optuna, measured against the agent's evals.
+    not_for:
+      - "Model fine-tuning: Customizer workflows in Helix are a data-model handoff."
+      - Customers who can't run a self-hosted control plane.
+    sources:
+      - title: "NeMo Helix documentation"
+        url: https://docs.nvidia.com/nemo-helix/documentation/home
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Insights from Traces"
+        url: https://docs.nvidia.com/nemo-helix/documentation/agents/traces-and-insights/insights-from-traces
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Agent Hardening CLI Reference"
+        url: https://docs.nvidia.com/nemo-helix/documentation/agents/governance/cli-reference
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: nemo-compass
+    name: NVIDIA NeMo Compass
+    what: >-
+      Research-preview library that turns stored agent traces and evaluation evidence into a prioritized improvement
+      backlog, surfacing anomalies, tool issues, user sentiment and grader failures across a set of traces.
+    maturity: preview
+    owner: application
+    doc: https://github.com/NVIDIA-NeMo/nemo-compass
+    fits:
+      - problem: observability
+        signal: >-
+          Hundreds or more traces with recurring `tool-errors`, wrong-tool or misrouted calls, of which a review samples
+          only part.
+        how: >-
+          Run Compass over the customer's stored traces to find recurring failure signatures across the full set, and
+          confirm in its README that it reads the customer's trace format.
+    not_for:
+      - "Production dependencies: it is a research preview."
+      - Debugging a single trace.
+      - "Promising that it reads Langfuse exports: only pull requests were seen for that, not a release."
+    sources:
+      - title: "NVIDIA NeMo Compass on GitHub"
+        url: https://github.com/NVIDIA-NeMo/nemo-compass
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: nemo-eval-author
+    name: NVIDIA NeMo Eval Author
+    what: >-
+      Research-preview agent skills that help a coding assistant build evaluations for a custom agent, assess existing
+      suites and find behavior-coverage gaps, with NeMo Gym and Harbor.
+    maturity: preview
+    owner: application
+    doc: https://github.com/NVIDIA-NeMo/eval-author
+    fits:
+      - problem: observability
+        signal: >-
+          Findings with no regression test, or an eval suite that misses the failing behavior.
+        how: >-
+          Builds Harbor or NeMo Gym evaluations targeted at the review's findings, from the agent's repo and its traces.
+    not_for:
+      - "Model benchmarks: that is a data-model task."
+      - "Production dependencies: it is a research preview."
+    sources:
+      - title: "NVIDIA NeMo Eval Author on GitHub"
+        url: https://github.com/NVIDIA-NeMo/eval-author
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: nemo-fabric
+    name: NVIDIA NeMo Fabric
+    what: >-
+      One adapter interface (Rust core, CLI and Python SDK) to run and evaluate agent harnesses and custom agents, with
+      normalized evidence.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/nemo/fabric/dev/about-nemo-fabric/overview
+    fits:
+      - problem: observability
+        signal: >-
+          Not visible in a trace: the engagement shows the customer running or comparing several agent harnesses for
+          evaluation, with bespoke launch code for each.
+        how: >-
+          Run each harness through a Fabric adapter (Hermes Agent, LangChain Deep Agents, mini-SWE-agent, remote agents)
+          and compare the normalized evidence.
+    not_for:
+      - Serving, retrieval or prompt problems that a trace shows.
+    sources:
+      - title: "NVIDIA NeMo Fabric Documentation"
+        url: https://docs.nvidia.com/nemo/fabric/dev/about-nemo-fabric/overview
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "NVIDIA/NeMo-Fabric"
+        url: https://github.com/NVIDIA/NeMo-Fabric
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: aiq-blueprint
+    name: NVIDIA AI-Q Blueprint (NVIDIA Deep Researcher Agent)
+    what: >-
+      Self-hosted deep-research reference, built on the NeMo Agent Toolkit, that routes each query to a shallow (bounded
+      tool budget) or a deep multi-agent researcher and returns citation-verified answers.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/aiq-blueprint/2.2.1/index.html
+    fits:
+      - problem: cost-throughput
+        signal: >-
+          A research agent runs its full multi-step loop for every question, so `model_calls` and `latency_s` are high
+          even on simple questions.
+        how: >-
+          Route by intent to a shallow researcher with bounded tool calls before deep research.
+      - problem: observability
+        signal: >-
+          Research answers cite sources that the trace's tool results never returned, or carry no citations.
+        how: >-
+          Deterministic citation verification.
+    not_for:
+      - "Coding or transactional agents: it targets governed research workflows."
+      - >-
+        Customers who must avoid the deprecated NeMo Agent Toolkit: AI-Q is built on it, and whether a release moves off
+        it wasn't established.
+    sources:
+      - title: "NVIDIA AI-Q Blueprint"
+        url: https://docs.nvidia.com/aiq-blueprint/2.2.1/index.html
+        publisher: NVIDIA
+        date: "2026-10-18"      # read whole
+
+  - id: nemoclaw
+    name: NVIDIA NemoClaw
+    what: >-
+      Open blueprints that install an autonomous agent (OpenClaw, Hermes or LangChain Deep Agents Code) inside an
+      OpenShell sandbox with managed inference, egress policy and credential isolation.
+    maturity: preview
+    owner: application
+    doc: https://docs.nvidia.com/nemoclaw/latest/index.html
+    fits:
+      - problem: safety
+        signal: >-
+          An always-on autonomous agent whose traces show shell, file and web tools, outbound calls to many hosts,
+          credentials in tool arguments or package installs at runtime.
+        how: >-
+          Run the agent in a NemoClaw sandbox with deny-by-default egress, operator approvals and credential isolation.
+    not_for:
+      - "Multi-tenant or RBAC needs: it assumes one trusted operator per host."
+      - Fleet management, central audit export or SIEM, which are manual or on the roadmap.
+      - "Production at scale: it has been in early preview."
+    sources:
+      - title: "NVIDIA NemoClaw documentation"
+        url: https://docs.nvidia.com/nemoclaw/latest/index.html
+        publisher: NVIDIA
+        date: "2026-10-23"      # read whole
+      - title: "NemoClaw Release Notes"
+        url: https://docs.nvidia.com/nemoclaw/latest/about/release-notes
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page's own date wasn't found
+
+  - id: nemoclaw-agent-optimization
+    name: NVIDIA NemoClaw for Agent Optimization
+    component_of: nemoclaw
+    what: >-
+      Blueprint for improving an agent's accuracy and cost by iterating on its harness (prompts, tool descriptions and
+      routing logic): NeMo Relay captures traces, NeMo Compass surfaces failure patterns, NeMo Eval Author builds Harbor
+      evaluations against them, and an ETHOS.md of intended behavior keeps the analysis and the evals aligned.
+    # Part of NemoClaw, which NVIDIA has called an early preview since 2026-03-16 (the Agent Toolkit announcement, read
+    # whole on 2026-10-23, and the NemoClaw release notes; the research's one maturity line covers the blueprint too).
+    maturity: preview
+    owner: application
+    doc: https://build.nvidia.com/nvidia/nemoclaw-for-agent-optimization
+    fits:
+      - problem: observability
+        signal: >-
+          The customer wants a repeatable loop from traces to fixes: recurring failures, no evals, and harness changes
+          (prompts, tool descriptions, routing) shipped without a measured check.
+        how: >-
+          Adopt the blueprint's loop: Relay capture, Compass analysis, Eval Author evaluations and an ETHOS.md of
+          intended behavior.
+    not_for:
+      - "Production use: its Compass and Eval Author steps are research previews."
+      - "Agents on a harness its page doesn't list: which harnesses it supports wasn't established."
+    sources:
+      - title: "NVIDIA NemoClaw for Agent Optimization Blueprint"
+        url: https://build.nvidia.com/nvidia/nemoclaw-for-agent-optimization
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Build Specialized Agents on a Stack You Control with NVIDIA NemoClaw"
+        url: https://developer.nvidia.com/blog/build-specialized-agents-on-a-stack-you-control-with-nvidia-nemoclaw
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: openshell
+    name: NVIDIA OpenShell
+    what: >-
+      Open-source runtime that runs agents in kernel-isolated sandboxes governed by declarative policy (filesystem,
+      process, network with L7 and MCP inspection, credentials), with OCSF audit events.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/openshell/about/overview
+    fits:
+      - problem: safety
+        signal: >-
+          Tool calls run shell commands, write files or reach arbitrary hosts (including MCP servers) with the agent's
+          own credentials.
+        how: >-
+          Sandbox the agent with Landlock, seccomp and an unprivileged identity, a hot-reloadable network policy with L7
+          and MCP inspection, and credential substitution for approved endpoints.
+      - problem: observability
+        signal: >-
+          No record of what tools actually did on the host or network.
+        how: >-
+          OCSF security events (as logs, JSONL or OTLP) and OTLP traces from the gateway and supervisors; audit mode
+          logs what enforce mode would block.
+    not_for:
+      - "Content safety of text: use NeMo Guardrails and the safety NIMs."
+      - "Detecting prompt injection itself: it limits what a hijacked agent can do."
+      - Policies left in audit mode or with access full.
+    sources:
+      - title: "Overview of NVIDIA OpenShell"
+        url: https://docs.nvidia.com/openshell/about/overview
+        publisher: NVIDIA
+        date: "2026-10-22"      # read whole
+      - title: "Observability (OpenShell docs)"
+        url: https://docs.nvidia.com/openshell/latest/observability.md
+        publisher: NVIDIA
+        date: "2026-10-22"      # read whole
+      - title: "Releases · NVIDIA/OpenShell"
+        url: https://github.com/NVIDIA/OpenShell/releases
+        publisher: NVIDIA
+        date: "2026-10-20"      # the newest release the research saw; read whole on 2026-10-22
+
+  - id: nemo-switchyard
+    name: NVIDIA NeMo Switchyard
+    what: >-
+      Open-source (Apache 2.0) per-call model router (Stage, LLM Classifier, Escalation and Composite routers) that
+      keeps OpenAI and Anthropic API compatibility; its README labels the components Beta (libsy), Alpha (client,
+      runner) and Demo (server).
+    # NVIDIA's own label for its core library: the README, read whole on 2026-10-26, labels libsy Beta, the
+    # client and runner Alpha and the server Demo (research §2.3).
+    maturity: beta
+    owner: application
+    doc: https://github.com/NVIDIA-NeMo/Switchyard
+    fits:
+      - problem: routing
+        signal: >-
+          Every call in a long agent loop goes to one frontier model (the same `model` on every call), including routine
+          steps (short outputs, tool routing, file reads), and model cost dominates per trace.
+        how: >-
+          Route each call between an efficient target (for example Nemotron 3.5 Lightning) and the frontier model,
+          escalating on difficulty. Measure cost and accuracy on the team's own traffic before quoting any saving.
+      - problem: cost-throughput
+        signal: >-
+          Model cost per trace is dominated by routine calls that a cheaper model could handle.
+        how: >-
+          Pair an efficient tier with escalation on difficulty, and check the judge's own cost against the break-even
+          offload (judge cost divided by the price gap).
+    not_for:
+      - Production-critical paths, given the Alpha and Demo components.
+      - Single-model mandates, or data-residency rules that exclude some targets.
+      - Short agents with few calls.
+    sources:
+      - title: "NVIDIA NeMo Switchyard on GitHub"
+        url: https://github.com/NVIDIA-NeMo/Switchyard
+        publisher: NVIDIA
+        date: "2026-10-26"      # read whole
+      - title: "Route AI Agents Across Models with NVIDIA NeMo Switchyard"
+        url: https://developer.nvidia.com/blog/route-ai-agent-workloads-across-models-with-nvidia-nemo-switchyard/
+        publisher: NVIDIA
+        date: "2026-08-11"      # the post's date; read whole on 2026-10-26
+
+  # Safety
+
+  - id: nemo-guardrails
+    name: NVIDIA NeMo Guardrails
+    what: >-
+      Open-source Python library of programmable rails (input, dialog, retrieval, execution and output) for content
+      safety, topic control, jailbreak detection, PII masking and tool-call validation.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/nemo/guardrails/latest/introduction.html
+    fits:
+      - problem: safety
+        signal: >-
+          User turns or tool results with jailbreak or injection patterns, unsafe outputs reaching users, or
+          `pii-in-trace`.
+        how: >-
+          Add input and output rails backed by the safety NIMs, jailbreak detection, and PII detection and masking on
+          input, retrieval and output.
+      - problem: tool-calling
+        signal: >-
+          Tool calls name tools outside the declared set or carry arguments that fail the tool's schema (`tool-errors`).
+        how: >-
+          Tool-call validation checks each call against the allowlist and its JSON Schema, and tool-result validation
+          checks call ids and structure; both fail closed.
+    not_for:
+      - "Sandboxing tool execution: use OpenShell."
+      - Latency budgets with no room for extra model calls per rail.
+      - A misconfigured jailbreak endpoint, which fails open with a warning.
+    sources:
+      - title: "NVIDIA NeMo Guardrails Library"
+        url: https://docs.nvidia.com/nemo/guardrails/latest/introduction.html
+        publisher: NVIDIA
+        date: "2026-10-12"      # read whole
+      - title: "Releases · NVIDIA-NeMo/Guardrails"
+        url: https://github.com/NVIDIA-NeMo/Guardrails/releases
+        publisher: NVIDIA
+        date: "2026-09-16"      # the newest release the research saw; search extract
+
+  - id: nemotron-safety-nims
+    name: NemoGuard and Nemotron safety NIMs
+    what: >-
+      The three NemoGuard guard-model NIMs for content safety, topic control and jailbreak detection, alongside NVIDIA's
+      Nemotron safety models (Llama 3.1 Nemotron Safety Guard 8B v3 and Nemotron 3.5 Content Safety).
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/nemo-helix/documentation/guardrail-models/tutorials/deploy-nemo-guard-ni-ms
+    fits:
+      - problem: safety
+        signal: >-
+          Unsafe or off-policy content in prompts or responses, multilingual users, or jailbreak attempts in user turns.
+        how: >-
+          Classify prompts and responses with the content-safety, topic-control and jailbreak-detect NIMs, through NeMo
+          Guardrails, or directly for content safety and topic control, which expose an OpenAI-compatible
+          /v1/chat/completions.
+    not_for:
+      - "Tool-execution risk: use OpenShell."
+      - >-
+        Inside the RAG Blueprint: guardrails run on Docker only, without the jailbreak model, and need two extra 48 GB
+        GPUs when self-hosted.
+    sources:
+      - title: "Deploy NemoGuard NIMs (NeMo Helix)"
+        url: https://docs.nvidia.com/nemo-helix/documentation/guardrail-models/tutorials/deploy-nemo-guard-ni-ms
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "NeMo Guardrails Tutorials"
+        url: https://docs.nvidia.com/nemo/guardrails/get-started/tutorials
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "How to Safeguard AI Agents for Customer Service with NVIDIA NeMo Guardrails"
+        url: https://developer.nvidia.com/blog/how-to-safeguard-ai-agents-for-customer-service-with-nvidia-nemo-guardrails/
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  # Models
+
+  - id: nemotron-llms
+    name: NVIDIA Nemotron 3 and 3.5 LLMs
+    what: >-
+      Open hybrid Mamba-Transformer MoE models (Nano, Super, Ultra; 3.5 Lightning, 3.5 Super VL and Bolt) with up to
+      1M-token context, reasoning controls, NVFP4 and multi-token prediction.
+    maturity: unlabeled
+    owner: application
+    doc: https://developer.nvidia.com/nemotron
+    fits:
+      - problem: cost-throughput
+        signal: >-
+          Routine agent steps (classification, extraction, tool routing) run on a costly frontier or dense model and
+          tokens per trace are high.
+        how: >-
+          Move routine steps to an efficient Nemotron tier (3.5 Lightning, 30B with 3B active) and keep a larger tier
+          (Super or Ultra) for hard steps, ideally behind a router.
+      - problem: latency-decode
+        signal: >-
+          Reasoning tokens dominate `completion_tokens` on steps that don't need reasoning.
+        how: >-
+          Turn reasoning off or budget it per request (enable_thinking, reasoning_budget on Super,
+          nvext.max_thinking_tokens on Dynamo).
+      - problem: context-growth
+        signal: >-
+          Sessions approach the current model's context limit (`prompt_tokens` over 128K) and the harness truncates.
+        how: >-
+          Nemotron 3 Nano, Super, Ultra and 3.5 Lightning support up to 1M tokens of context; serving limits per GPU
+          vary.
+      - problem: tool-calling
+        signal: >-
+          An open model often breaks tool-call or JSON formats (`tool-errors`) and the customer needs a self-hostable
+          model.
+        how: >-
+          Nemotron 3 Super was post-trained for tool calling, instruction following and structured outputs; serve it
+          with the matching reasoning and tool parsers.
+      - problem: structured-output
+        signal: >-
+          Outputs that must be JSON fail to parse on a self-hosted open model, seen as repair or retry calls after the
+          answer, and reasoning text leaks into the answer.
+        how: >-
+          Use Nemotron 3 Super, whose post-training covered structured outputs, and serve it with the model's own
+          reasoning parser so thinking stays out of the answer.
+    not_for:
+      - Customers bound to a specific hosted model.
+      - "Super on small hardware: BF16 needs at least 8x H100-80GB, or 2 B200 or B300 GPUs."
+      - "Claims that Nemotron tops every index: an independent index ranked another open model above Super."
+    sources:
+      - title: "NVIDIA Nemotron"
+        url: https://developer.nvidia.com/nemotron
+        publisher: NVIDIA
+        date: "2026-10-20"      # read whole
+      - title: "LLM Info - NVIDIA Nemotron"
+        url: https://www.nvidia.com/en-us/ai-data-science/foundation-models/nemotron/llm-info/
+        publisher: NVIDIA
+        date: "2026-10-20"      # read whole; the page says August 2026
+      - title: "Open From Data Center to Desktop: NVIDIA Expands Nemotron Family With Highest Efficiency Super VL and Bolt Models"
+        url: https://blogs.nvidia.com/blog/nemotron-3-5-super-vl/
+        publisher: NVIDIA
+        date: "2026-10-15"      # the post's date; read whole on 2026-10-20
+
+  - id: nemotron-nano-omni
+    name: NVIDIA Nemotron 3 Nano Omni
+    what: >-
+      Open 30B-A3B model that reads video (up to 2 minutes), audio (up to 1 hour), images and text and returns text,
+      JSON or tool calls.
+    maturity: unlabeled
+    owner: application
+    doc: https://developer.nvidia.com/nemotron
+    fits:
+      - problem: vision-video
+        signal: >-
+          The agent chains separate ASR, OCR and VLM calls to answer one question over mixed media.
+        how: >-
+          Replace the chain with one model call that reads video, audio, images and text; the NVFP4 checkpoint is 21 GB
+          and fits one RTX 5090.
+    not_for:
+      - Audio or image output, since it returns text only.
+      - "Videos longer than 2 minutes: use the VSS blueprint."
+    sources:
+      - title: "NVIDIA Nemotron"
+        url: https://developer.nvidia.com/nemotron
+        publisher: NVIDIA
+        date: "2026-10-20"      # read whole
+      - title: "Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16 (model card)"
+        url: https://huggingface.co/nvidia/Nemotron-3-Nano-Omni-30B-A3B-Reasoning-BF16
+        publisher: NVIDIA
+        date: "2026-04-28"      # the card's date; read whole on 2026-10-20
+
+  # Speech, vision and video
+
+  - id: speech-nim
+    name: NVIDIA Speech NIM microservices (formerly Riva NIMs)
+    what: >-
+      GPU containers for speech recognition (Nemotron ASR Streaming, Parakeet, Canary), text to speech (Magpie) and
+      translation, versioned YY.MM.n since 26.02.0.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/nim/speech/latest/index.html
+    fits:
+      - problem: speech
+        signal: >-
+          Voice-agent traces with ASR spans slower than the audio they transcribe, users repeating themselves, or TTS
+          time to first audio over about a second.
+        how: >-
+          Self-host streaming ASR with controllable latency (Nemotron ASR Streaming: 80 ms to 1 s, 40 languages) and
+          Magpie TTS.
+      - problem: speech
+        signal: >-
+          Domain terms or names misheard repeatedly in transcripts.
+        how: >-
+          Use word boosting at inference before any fine-tuning; fine-tuning is a data-model handoff.
+    not_for:
+      - Text-only agents.
+      - "Full-duplex speech-to-speech in one model: see Nemotron 3 VoiceChat."
+    sources:
+      - title: "NVIDIA Speech NIM Microservices"
+        url: https://docs.nvidia.com/nim/speech/latest/index.html
+        publisher: NVIDIA
+        date: "2026-10-07"      # the page's date; read whole on 2026-10-23
+      - title: "NVIDIA Speech NIM Microservices Release Notes"
+        url: https://docs.nvidia.com/nim/speech/latest/about/release-notes.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page's own date wasn't found
+
+  - id: nemotron-voicechat
+    name: NVIDIA Nemotron 3 VoiceChat
+    what: >-
+      Full-duplex speech-to-speech model that unifies ASR, LLM and TTS for real-time voice agents, in early access.
+    maturity: early-access
+    owner: application
+    doc: https://developer.nvidia.com/nemotron-voicechat-early-access
+    fits:
+      - problem: speech
+        signal: >-
+          A cascaded ASR, LLM and TTS voice agent with a turn latency over about a second, or no barge-in handling.
+        how: >-
+          Pilot the full-duplex model, which targets sub-300 ms end-to-end latency on 80 ms audio chunks, with
+          interruptible conversation.
+    not_for:
+      - "Production use: it is in early access."
+    sources:
+      - title: "NVIDIA Nemotron 3 VoiceChat (early access)"
+        url: https://developer.nvidia.com/nemotron-voicechat-early-access
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  - id: vss-blueprint
+    name: NVIDIA Blueprint for Video Search and Summarization (VSS)
+    what: >-
+      GPU-accelerated reference architecture for building video analytics agents with real-time verified alerts, visual
+      Q&A and automated reporting, using VLMs, Nemotron LLMs, RAG and NIMs.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/vss/3.2.0/index.html
+    fits:
+      - problem: vision-video
+        signal: >-
+          The agent sends many video frames to a VLM per question, or answers over long or live video by sampling frames
+          ad hoc.
+        how: >-
+          Ingest and index video once with VSS, then answer with its search, summarization and Q&A agents and skills,
+          using Nemotron 3 Nano Omni for video and audio.
+    not_for:
+      - "Single images or document pages: use a VLM NIM or Nemotron Parse."
+    sources:
+      - title: "NVIDIA VSS Blueprint documentation"
+        url: https://docs.nvidia.com/vss/3.2.0/index.html
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "Now GA: NVIDIA VSS Blueprint Version 3"
+        url: https://forums.developer.nvidia.com/t/now-ga-nvidia-vss-blueprint-version-3/374409
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+
+  # Data and model work: a handoff to the account's data and model owners
+
+  - id: nemo-customizer
+    name: NeMo Customizer (in NeMo Helix)
+    component_of: nemo-helix
+    what: >-
+      Model fine-tuning workflows, now in NeMo Helix after the NeMo Microservices sunset.
+    maturity: unlabeled
+    owner: data-model
+    doc: https://docs.nvidia.com/nemo-helix/documentation/home
+    fits:
+      - problem: tool-calling
+        signal: >-
+          One narrow, repeated sub-task keeps failing on a general model, where a small fine-tuned model would do.
+        how: >-
+          Hand off to the account's model owners: fine-tune a small open model for that sub-task with Helix's Customizer
+          workflows.
+    not_for:
+      - Failures caused by the harness's prompts or tools.
+    sources:
+      - title: "NeMo Helix documentation"
+        url: https://docs.nvidia.com/nemo-helix/documentation/home
+        publisher: NVIDIA
+        date: "2026-11-02"      # search extract; the page is undated
+      - title: "v0.7.0 - 2026-10-06"
+        url: https://docs.nvidia.com/nemo-helix/documentation/reference/release-notes/release-0-7-0
+        publisher: NVIDIA
+        date: "2026-10-06"      # the release notes' date; search extract
+
+  - id: nemo-curator
+    name: NeMo Curator
+    what: >-
+      GPU-accelerated data curation: cleaning, classification, and exact, fuzzy and semantic deduplication.
+    maturity: unlabeled
+    owner: data-model
+    doc: https://docs.nvidia.com/nemo/curator/about
+    fits:
+      - problem: retrieval
+        signal: >-
+          Retrieval results are full of near-duplicate chunks of the same passage.
+        how: >-
+          Hand off corpus deduplication (fuzzy or semantic) to the account's data owners before re-indexing.
+    not_for:
+      - Online serving or agent behavior.
+    sources:
+      - title: "NeMo Curator documentation"
+        url: https://docs.nvidia.com/nemo/curator/about
+        publisher: NVIDIA
+        date: "2026-10-11"      # read whole
+
+  - id: data-designer
+    name: NeMo Data Designer
+    what: >-
+      Framework for generating synthetic datasets, including LLM-judge columns.
+    maturity: unlabeled
+    owner: data-model
+    doc: https://docs.nvidia.com/nemo/datadesigner
+    fits:
+      - problem: observability
+        signal: >-
+          No eval set, or too few test cases for the failing behavior.
+        how: >-
+          Hand off synthetic test cases (or SFT data for a sub-task) to the account's data owners.
+    not_for:
+      - Analyzing production traffic.
+    sources:
+      - title: "Data Designer documentation"
+        url: https://docs.nvidia.com/nemo/datadesigner
+        publisher: NVIDIA
+        date: "2026-10-11"      # read whole
+
+  - id: nemo-speech-toolkit
+    name: NVIDIA NeMo Speech toolkit
+    what: >-
+      Toolkit to train and customize ASR, TTS and speech LLMs.
+    maturity: unlabeled
+    owner: data-model
+    doc: https://docs.nvidia.com/nemo/speech
+    fits:
+      - problem: speech
+        signal: >-
+          ASR errors on accents or domain vocabulary that word boosting doesn't fix.
+        how: >-
+          Hand off ASR fine-tuning (Parakeet or Canary) to the account's model owners.
+    not_for:
+      - "Serving speech in production: use Speech NIM."
+    sources:
+      - title: "NVIDIA NeMo Speech Developer Documentation"
+        url: https://docs.nvidia.com/nemo/speech
+        publisher: NVIDIA
+        date: "2026-10-13"      # read whole
+
+# Products a review never proposes: NVIDIA has retired or renamed each, so check refuses its id and names what to use
+# instead, if NVIDIA names anything. `note` says what NVIDIA's pages say of it. The pages, for a re-check:
+# - the Agent Toolkit: github.com/NVIDIA/NeMo-Agent-Toolkit, and its migration guide at
+#   docs.nvidia.com/nemo/agent-toolkit/1.9;
+# - Triton: developer.nvidia.com/dynamo-triton;
+# - the Riva NIMs: docs.nvidia.com/nim/riva/tts/latest/overview.html;
+# - the Data Flywheel Blueprint: build.nvidia.com/nvidia/build-an-enterprise-data-flywheel;
+# - NeMo Microservices: its page on NGC, and the archived docs.
+retired:
+  - id: nemo-agent-toolkit
+    name: NVIDIA NeMo Agent Toolkit
+    replaced_by: [nemo-relay, nemo-helix]
+    note: >-
+      NVIDIA's README and migration guide mark the toolkit deprecated and point to NeMo Relay (observability, middleware
+      and governance), NeMo Helix (evaluation, optimization and hardening) and NeMo Fabric (running agent harnesses and
+      custom agents).
+
+  - id: triton-inference-server
+    name: NVIDIA Triton Inference Server
+    replaced_by: [dynamo-triton]
+    note: >-
+      Renamed NVIDIA Dynamo-Triton on 2025-03-18, as part of the NVIDIA Dynamo Platform; NVIDIA says it remains
+      committed to supporting it.
+
+  - id: riva-nims
+    name: Riva ASR, TTS and NMT NIMs
+    replaced_by: [speech-nim]
+    note: >-
+      Consolidated into NVIDIA Speech NIM Microservices from 26.02.0; NVIDIA's Speech NIM overview lists Riva ASR 1.8.0
+      and earlier, TTS 1.10.0 and earlier, and NMT 1.4.0 and earlier as no longer supported.
+
+  - id: data-flywheel-blueprint
+    name: NVIDIA Data Flywheel Blueprint
+    replaced_by: []
+    note: >-
+      NVIDIA's build.nvidia.com card lists it as deprecated and kept for reference, and names no replacement in what the
+      research read. It was a loop to discover and promote more efficient models with NeMo Microservices, which is data
+      and model work: promoting a model is a handoff to the account's model owners.
+
+  - id: nemo-microservices
+    name: NeMo Microservices
+    replaced_by: [nemo-helix]
+    note: >-
+      Sunset on 2026-10-01 with no new releases; NVIDIA's archived docs say new development moved to NeMo Platform, now
+      NeMo Helix. The NGC page names no successor.

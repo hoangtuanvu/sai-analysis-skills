@@ -1,0 +1,37 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 3 of 12 stacks fit "latency"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+alpha-serve | ga | application | Alpha Serve
+    what: Serves a model behind one API.
+    doc: https://docs.nvidia.com/alpha-serve/overview
+    fit: Decode speed per call (latency-decode)
+        signal: The median `decode_tps` is under 30 on a self-hosted model.
+        how: Turns on speculative decoding.
+    fit: Deployment on Kubernetes or new clusters (deployment)
+        signal: A new cluster, which no trace shows.
+        how: Runs the model on Kubernetes.
+    not for: Hosted APIs the customer does not run.
+    not for: Prompt problems, which the harness fixes.
+    source: NVIDIA, Alpha Serve overview, https://docs.nvidia.com/alpha-serve/overview
+    source: NVIDIA, Alpha Serve on GitHub, https://github.com/NVIDIA/alpha-serve
+beta-index | ga | application | Beta Index
+    what: Builds an index over embeddings.
+    doc: https://docs.nvidia.com/beta-index/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Searches over many documents are slow.
+        how: Keeps the search on the GPU.
+    fit: Time to first token on long prompts (latency-ttft)
+        signal: The first token comes late on a long prompt.
+        how: Shortens the prompt with fewer, closer passages.
+    not for: A few hundred documents.
+    source: NVIDIA, Beta Index overview, https://docs.nvidia.com/beta-index/overview
+beta-rerank | early-access | application | Beta Rerank
+    what: Orders the passages a search found.
+    doc: https://docs.nvidia.com/beta-rerank/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Many passages come back and few are used.
+        how: Scores each passage against the question at low latency.
+    fit: Document understanding (PDF, tables, charts) (documents)
+        signal: PDF tables lose their rows.
+        how: Reads a table as a table.
+    not for: Answers that need no passages.
+    source: NVIDIA, Beta Rerank overview, https://docs.nvidia.com/beta-rerank/overview

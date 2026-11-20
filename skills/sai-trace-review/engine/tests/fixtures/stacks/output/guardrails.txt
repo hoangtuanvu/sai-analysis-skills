@@ -1,0 +1,18 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 2 of 12 stacks fit "guardrails"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+delta-check | unlabeled | application | Delta Check
+    what: Checks each call against a policy.
+    doc: https://docs.nvidia.com/delta-check/overview
+    fit: Safety, guardrails and jailbreaks (safety)
+        signal: A jailbreak gets through.
+        how: Blocks the call before the model sees it.
+    not for: A policy nobody has written down.
+    source: NVIDIA, Delta Check overview, https://docs.nvidia.com/delta-check/overview
+delta-rails | preview | application | Delta Rails
+    what: Runs guardrails around each call.
+    doc: https://docs.nvidia.com/delta-rails/overview
+    fit: Safety, guardrails and jailbreaks (safety)
+        signal: `pii-in-trace` shows personal data in a call.
+        how: Masks it before it leaves.
+    not for: Data the customer has already masked.
+    source: NVIDIA, Delta Rails overview, https://docs.nvidia.com/delta-rails/overview

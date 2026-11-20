@@ -1,0 +1,24 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 2 of 12 stacks fit "retrieval latency"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+beta-index | ga | application | Beta Index
+    what: Builds an index over embeddings.
+    doc: https://docs.nvidia.com/beta-index/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Searches over many documents are slow.
+        how: Keeps the search on the GPU.
+    fit: Time to first token on long prompts (latency-ttft)
+        signal: The first token comes late on a long prompt.
+        how: Shortens the prompt with fewer, closer passages.
+    not for: A few hundred documents.
+    source: NVIDIA, Beta Index overview, https://docs.nvidia.com/beta-index/overview
+beta-rerank | early-access | application | Beta Rerank
+    what: Orders the passages a search found.
+    doc: https://docs.nvidia.com/beta-rerank/overview
+    fit: Retrieval quality (embedding, reranking, extraction) (retrieval)
+        signal: Many passages come back and few are used.
+        how: Scores each passage against the question at low latency.
+    fit: Document understanding (PDF, tables, charts) (documents)
+        signal: PDF tables lose their rows.
+        how: Reads a table as a table.
+    not for: Answers that need no passages.
+    source: NVIDIA, Beta Rerank overview, https://docs.nvidia.com/beta-rerank/overview

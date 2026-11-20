@@ -1,0 +1,275 @@
+# A small made-up catalog in the engine's format, for the tests that pin what `sai-trace stacks --problem <words>` answers
+# (test_stacks_parity.py, with queries.json and output/). The stacks are invented, so the answers don't change when the
+# shipped catalog does. Their words are chosen so that some are found only through a problem's label (the `problems`
+# below): "guardrails" is in the label of `safety`, "quality" in that of `retrieval`, "voice agent" in that of `speech`
+# and "reliability" in that of `tool-calling`, and no text of the stacks that fit those problems says so.
+version: "2026-01-05"
+reviewed: "2026-01-06"
+
+# The problems, with the labels the shipped catalog gives them, in its order.
+problems:
+  latency-ttft: Time to first token on long prompts
+  latency-decode: Decode speed per call
+  prefix-cache: Prefix and KV cache reuse across calls
+  system-prompt: Long or repeated system prompts and tool schemas
+  context-growth: Context that grows turn by turn
+  tool-calling: Tool-calling reliability
+  structured-output: Structured output that parses
+  retrieval: Retrieval quality (embedding, reranking, extraction)
+  safety: Safety, guardrails and jailbreaks
+  observability: Observability and evaluation of agents
+  cost-throughput: Cost and throughput at scale
+  routing: Multi-model routing
+  deployment: Deployment on Kubernetes or new clusters
+  speech: Speech recognition, synthesis and voice agents
+  vision-video: Vision and video understanding
+  documents: Document understanding (PDF, tables, charts)
+
+stacks:
+  - id: alpha-serve
+    name: Alpha Serve
+    what: Serves a model behind one API.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/alpha-serve/overview
+    fits:
+      - problem: latency-decode
+        signal: The median `decode_tps` is under 30 on a self-hosted model.
+        how: Turns on speculative decoding.
+      - problem: deployment
+        signal: A new cluster, which no trace shows.
+        how: Runs the model on Kubernetes.
+    not_for:
+      - Hosted APIs the customer does not run.
+      - Prompt problems, which the harness fixes.
+    sources:
+      - title: Alpha Serve overview
+        url: https://docs.nvidia.com/alpha-serve/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+      - title: Alpha Serve on GitHub
+        url: https://github.com/NVIDIA/alpha-serve
+        publisher: NVIDIA
+        date: "2026-01-02"
+
+  - id: alpha-router
+    name: Alpha Router
+    component_of: alpha-serve
+    what: Routes a call to the worker that holds its prefix.
+    maturity: preview
+    owner: application
+    doc: https://docs.nvidia.com/alpha-router/overview
+    fits:
+      - problem: prefix-cache
+        signal: "`low-cache` shows on a self-hosted model."
+        how: Sends a call to the worker with its prefix cached.
+    not_for:
+      - A single replica.
+    sources:
+      - title: Alpha Router overview
+        url: https://docs.nvidia.com/alpha-router/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: beta-retrieve
+    name: Beta Retrieve
+    what: Finds the passages an answer rests on.
+    maturity: beta
+    owner: application
+    doc: https://docs.nvidia.com/beta-retrieve/overview
+    fits:
+      - problem: retrieval
+        signal: Answers cite nothing the user asked about.
+        how: Embeds the question and the passages.
+    not_for:
+      - Questions a search engine already answers.
+    sources:
+      - title: Beta Retrieve overview
+        url: https://docs.nvidia.com/beta-retrieve/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: beta-index
+    name: Beta Index
+    what: Builds an index over embeddings.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/beta-index/overview
+    fits:
+      - problem: retrieval
+        signal: Searches over many documents are slow.
+        how: Keeps the search on the GPU.
+      - problem: latency-ttft
+        signal: The first token comes late on a long prompt.
+        how: Shortens the prompt with fewer, closer passages.
+    not_for:
+      - A few hundred documents.
+    sources:
+      - title: Beta Index overview
+        url: https://docs.nvidia.com/beta-index/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: beta-rerank
+    name: Beta Rerank
+    what: Orders the passages a search found.
+    maturity: early-access
+    owner: application
+    doc: https://docs.nvidia.com/beta-rerank/overview
+    fits:
+      - problem: retrieval
+        signal: Many passages come back and few are used.
+        how: Scores each passage against the question at low latency.
+      - problem: documents
+        signal: PDF tables lose their rows.
+        how: Reads a table as a table.
+    not_for:
+      - Answers that need no passages.
+    sources:
+      - title: Beta Rerank overview
+        url: https://docs.nvidia.com/beta-rerank/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: delta-check
+    name: Delta Check
+    what: Checks each call against a policy.
+    maturity: unlabeled
+    owner: application
+    doc: https://docs.nvidia.com/delta-check/overview
+    fits:
+      - problem: safety
+        signal: A jailbreak gets through.
+        how: Blocks the call before the model sees it.
+    not_for:
+      - A policy nobody has written down.
+    sources:
+      - title: Delta Check overview
+        url: https://docs.nvidia.com/delta-check/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: delta-rails
+    name: Delta Rails
+    what: Runs guardrails around each call.
+    maturity: preview
+    owner: application
+    doc: https://docs.nvidia.com/delta-rails/overview
+    fits:
+      - problem: safety
+        signal: "`pii-in-trace` shows personal data in a call."
+        how: Masks it before it leaves.
+    not_for:
+      - Data the customer has already masked.
+    sources:
+      - title: Delta Rails overview
+        url: https://docs.nvidia.com/delta-rails/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: epsilon-eval
+    name: Epsilon Eval
+    what: Scores the answers an agent gives.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/epsilon-eval/overview
+    fits:
+      - problem: observability
+        signal: Nothing says whether answers got better.
+        how: Scores answer quality on a fixed set.
+    not_for:
+      - A set nobody has labeled.
+    sources:
+      - title: Epsilon Eval overview
+        url: https://docs.nvidia.com/epsilon-eval/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: epsilon-parse
+    name: Epsilon Parse
+    what: Reads tool calls out of a message.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/epsilon-parse/overview
+    fits:
+      - problem: tool-calling
+        signal: "`tool-errors` show malformed arguments."
+        how: Returns each call as structured data.
+    not_for:
+      - Hosted APIs that return calls already parsed.
+    sources:
+      - title: Epsilon Parse overview
+        url: https://docs.nvidia.com/epsilon-parse/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: zeta-speech
+    name: Zeta Speech
+    what: Turns audio into text and back.
+    maturity: ga
+    owner: application
+    doc: https://docs.nvidia.com/zeta-speech/overview
+    fits:
+      - problem: speech
+        signal: Audio goes to a hosted service.
+        how: Runs recognition and synthesis on the customer's GPUs.
+    not_for:
+      - Text-only agents.
+    sources:
+      - title: Zeta Speech overview
+        url: https://docs.nvidia.com/zeta-speech/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: gamma-tune
+    name: Gamma Tune
+    what: Tunes a model on the customer's data.
+    maturity: unlabeled
+    owner: data-model
+    doc: https://docs.nvidia.com/gamma-tune/overview
+    fits:
+      - problem: cost-throughput
+        signal: A large model does a small job.
+        how: Hands the tuning to the model owners.
+    not_for:
+      - A model nobody owns.
+    sources:
+      - title: Gamma Tune overview
+        url: https://docs.nvidia.com/gamma-tune/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+  - id: gamma-adapters
+    name: Gamma Adapters
+    component_of: beta-retrieve
+    what: Adapts an embedding model to a domain.
+    maturity: ga
+    owner: data-model
+    doc: https://docs.nvidia.com/gamma-adapters/overview
+    fits:
+      - problem: retrieval
+        signal: Domain terms retrieve the wrong passages.
+        how: Hands the adapter training to the model owners.
+    not_for:
+      - A domain with no examples.
+    sources:
+      - title: Gamma Adapters overview
+        url: https://docs.nvidia.com/gamma-adapters/overview
+        publisher: NVIDIA
+        date: "2026-01-05"
+
+retired:
+  - id: old-serve
+    name: Old Serve
+    replaced_by: [alpha-serve]
+    note: Renamed Alpha Serve on 2026-01-05.
+
+  - id: old-guard
+    name: Old Guard
+    replaced_by: [delta-check, delta-rails]
+    note: Split into two products.
+
+  - id: old-tune
+    name: Old Tune
+    replaced_by: []
+    note: NVIDIA's card lists it as deprecated and names no replacement.

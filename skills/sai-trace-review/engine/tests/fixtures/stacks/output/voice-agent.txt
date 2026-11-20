@@ -1,0 +1,10 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 1 of 12 stacks fit "voice agent"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+zeta-speech | ga | application | Zeta Speech
+    what: Turns audio into text and back.
+    doc: https://docs.nvidia.com/zeta-speech/overview
+    fit: Speech recognition, synthesis and voice agents (speech)
+        signal: Audio goes to a hosted service.
+        how: Runs recognition and synthesis on the customer's GPUs.
+    not for: Text-only agents.
+    source: NVIDIA, Zeta Speech overview, https://docs.nvidia.com/zeta-speech/overview

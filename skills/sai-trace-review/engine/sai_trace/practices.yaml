@@ -1,0 +1,1043 @@
+# The best practice a trace review holds an agent's harness up to: tool definitions, tool results, skills, system
+# prompt, context, model configuration and safety. practices.py loads and validates it.
+#
+# How a rule gets in, and stays honest:
+# - A rule says no more than its sources' quotes. Each `quote` is as the research recorded it on its `retrieved` date:
+#   one passage, 25 words or fewer, cut with … only at its ends.
+# - `read` says how the research read the page: `page`, as raw page text; `summary`, through a summarizing fetch, so
+#   the words may not be the page's own. Re-read a `summary` source on the page before anyone quotes it.
+# - A number in a `criterion` is its `threshold`. It comes from a quote of the named `threshold_source`, or it is
+#   `reviewer-set`: ours, shown as ours.
+# - `scope` names the platform a rule's advice belongs to, or `all`. Where sources disagree, the `why` says so.
+# - `kind`: `mechanical` rules are measured by the engine check named in `test`; `judgment` rules are judged by the
+#   review run; `both` are measured, then judged. A rule whose evidence is `not visible in traces` is judgment, and so
+#   is one whose sources name nothing to measure, or whose measure would find only candidates.
+# - `nvidia` pointers are on NVIDIA's documentation hosts (check.doc_url), and say what they are.
+# Source: the harness-practices research of 2026-10-31, which isn't part of this kit: the practices it quotes, not those
+# it has only from search extracts or inference. A new version gets a new `version` date.
+version: "2026-10-31"
+
+# Each page once, with how the research read it, for the sources below to merge in (<<: *name) beside
+# their quote.
+publications:
+  define-tools: &define-tools
+    title: Define tools
+    publisher: Anthropic
+    url: https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+    date: living doc
+    retrieved: "2026-10-31"
+    read: page
+  openai-function-calling: &openai-function-calling
+    title: Function calling
+    publisher: OpenAI
+    url: https://developers.openai.com/api/docs/guides/function-calling
+    date: living doc
+    retrieved: "2026-10-31"
+    read: summary
+  writing-tools: &writing-tools
+    title: Writing effective tools for AI agents
+    publisher: Anthropic
+    url: https://www.anthropic.com/engineering/writing-tools-for-agents
+    date: "2025-09-11"
+    retrieved: "2026-10-31"
+    read: summary
+  context-engineering: &context-engineering
+    title: Effective context engineering for AI agents
+    publisher: Anthropic
+    url: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
+    date: "2025-09-29"
+    retrieved: "2026-10-31"
+    read: summary
+  gemini-function-calling-legacy: &gemini-function-calling-legacy
+    title: Function calling with the Gemini API
+    publisher: Google
+    url: https://ai.google.dev/gemini-api/docs/generate-content/function-calling
+    date: living doc, labelled Legacy
+    retrieved: "2026-10-31"
+    read: summary
+  gemini-function-calling: &gemini-function-calling
+    title: Function calling with the Gemini API
+    publisher: Google
+    url: https://ai.google.dev/gemini-api/docs/function-calling
+    date: living doc
+    retrieved: "2026-10-31"
+    read: summary
+  mcp-tools: &mcp-tools
+    title: Tools
+    publisher: MCP
+    url: https://modelcontextprotocol.io/specification/2026-07-28/server/tools
+    date: spec 2026-07-28
+    retrieved: "2026-10-31"
+    read: page
+  manus: &manus
+    title: "Context Engineering for AI Agents: Lessons from Building Manus"
+    publisher: Manus
+    url: https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
+    date: "2025-07-18"
+    retrieved: "2026-10-31"
+    read: summary
+  skills-spec: &skills-spec
+    title: Specification
+    publisher: Agent Skills
+    url: https://agentskills.io/specification
+    date: living doc; standard published 2025-12-18
+    retrieved: "2026-10-31"
+    read: page
+  skills-client: &skills-client
+    title: How to add skills support to your agent
+    publisher: Agent Skills
+    url: https://agentskills.io/client-implementation/adding-skills-support
+    date: living doc
+    retrieved: "2026-10-31"
+    read: page
+  skill-authoring: &skill-authoring
+    title: Skill authoring best practices
+    publisher: Anthropic
+    url: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+    date: living doc
+    retrieved: "2026-10-31"
+    read: page
+  claude-code-skills: &claude-code-skills
+    title: Extend Claude with skills
+    publisher: Anthropic
+    url: https://code.claude.com/docs/en/skills
+    date: living doc
+    retrieved: "2026-10-31"
+    read: summary
+
+rules:
+
+  # Tool definitions (TD)
+
+  - id: TD-01
+    surface: TD
+    title: Describe each tool fully
+    practice: >-
+      Give every tool an extremely detailed description: at least 3–4 sentences, more for a complex tool.
+    why: >-
+      Anthropic calls detailed descriptions by far the most important factor in tool performance, and OpenAI also
+      asks for clear and detailed function names, parameter descriptions and instructions.
+    scope: all
+    observe: each tool's description in a generation's input.tools (tools[].function.description in the OpenAI form)
+    kind: both
+    test: td_description_length
+    criterion: >-
+      A tool whose description in a generation's input.tools has fewer than 3 sentences is a gap.
+    threshold: {sentences: 3}
+    threshold_source: Anthropic
+    sources:
+      - <<: *define-tools
+        quote: "Provide extremely detailed descriptions. This is by far the most important factor in tool performance."
+      - <<: *define-tools
+        quote: "Aim for at least 3–4 sentences for each tool description, more if the tool is complex."
+      - <<: *openai-function-calling
+        quote: "Write clear and detailed function names, parameter descriptions, and instructions"
+
+  - id: TD-02
+    surface: TD
+    title: Name, describe and constrain every parameter
+    practice: >-
+      Give each parameter a clear name (user_id, not user) and a detailed description, and list its allowed values in
+      an enum when they come from a fixed set.
+    why: >-
+      OpenAI asks for clear and detailed parameter descriptions, Anthropic for a name like user_id rather than user,
+      and Google for an enum when the values come from a fixed set.
+    scope: all
+    observe: the parameter schemas of each tool in a generation's input.tools
+    kind: mechanical
+    test: td_parameter_clarity
+    criterion: >-
+      A parameter in a generation's input.tools that has no description, or whose whole name is user, is a gap.
+    sources:
+      - <<: *writing-tools
+        quote: "instead of a parameter named user, try a parameter named user_id."
+      - <<: *gemini-function-calling-legacy
+        quote: "If the parameter values are from a fixed set, use 'enum' to list the allowed values"
+      - <<: *openai-function-calling
+        quote: "Write clear and detailed function names, parameter descriptions, and instructions"
+
+  - id: TD-04
+    surface: TD
+    title: Don't make the model supply what the harness knows
+    practice: >-
+      Don't make the model fill arguments the application already knows.
+    why: >-
+      It is OpenAI's function-calling advice: an argument you already know is not one for the model to fill.
+    scope: all
+    observe: >-
+      tool-call arguments in generation outputs and in tool observations' input; an argument with the same value in
+      every call is a candidate for the run to judge, not proof
+    kind: judgment
+    sources:
+      - <<: *openai-function-calling
+        quote: "Don't make the model fill arguments you already know"
+
+  - id: TD-05
+    surface: TD
+    title: Keep the active tool set small; defer the rest
+    practice: >-
+      Offer fewer than 20 tools at the start of a turn, and defer large or rarely used parts of the tool surface, for
+      example with tool search.
+    why: >-
+      OpenAI's function-calling guide aims for fewer than 20 functions available at the start of a turn, and uses
+      tool search to defer large or infrequently used parts of the tool surface.
+    scope: all
+    observe: the number of tools in each generation's input.tools
+    kind: mechanical
+    test: td_tool_count
+    criterion: >-
+      A generation whose input.tools offers 20 or more tools at the start of a turn is a gap; deferred tools aren't
+      counted.
+    threshold: {tools: 20}
+    threshold_source: OpenAI
+    sources:
+      - <<: *openai-function-calling
+        quote: "Aim for fewer than 20 functions available at the start of a turn"
+      - <<: *openai-function-calling
+        quote: "Use tool search to defer large or infrequently used parts of your tool surface"
+
+  - id: TD-06
+    surface: TD
+    title: Design tools around workflows; remove overlap
+    practice: >-
+      Offer fewer, more capable tools that match whole tasks, combine functions that are always called in sequence,
+      and keep each tool's purpose distinct.
+    why: >-
+      Fewer, more capable tools reduce selection ambiguity: if a human engineer can't definitively say which tool to
+      use in a given situation, an agent can't be expected to do better.
+    scope: all
+    observe: >-
+      tool names and descriptions in input.tools, and the order of tool calls across steps: tools whose purposes
+      overlap, and a tool always followed by the same other one, are candidates for the run to judge
+    kind: judgment
+    sources:
+      - <<: *writing-tools
+        quote: "consider implementing a schedule_event tool which finds availability and schedules an event."
+      - <<: *context-engineering
+        quote: "If a human engineer can't definitively say which tool should be used in a given situation, an AI agent can't be expected to do better"
+      - <<: *define-tools
+        quote: "Fewer, more capable tools reduce selection ambiguity and make your tool surface easier for Claude to navigate."
+      - <<: *openai-function-calling
+        quote: "Combine functions that are always called in sequence"
+
+  - id: TD-07
+    surface: TD
+    title: Namespace tool names consistently
+    practice: >-
+      Prefix tool names with their service or server (for example github_list_prs, slack_send_message), so related
+      tools share a prefix and tools from different sources stay distinct.
+    why: >-
+      Namespacing can help delineate boundaries between lots of tools, and MCP asks clients that combine servers for a
+      disambiguation strategy such as prefixing tool names with a server identifier.
+    scope: all
+    observe: the tool names in each generation's input.tools, from which the run judges how they are namespaced
+    kind: judgment
+    sources:
+      - <<: *define-tools
+        quote: "prefix names with the service (for example, github_list_prs, slack_send_message)."
+      - <<: *writing-tools
+        quote: "Namespacing (grouping related tools under common prefixes) can help delineate boundaries between lots of tools"
+      - <<: *mcp-tools
+        quote: "SHOULD implement a disambiguation strategy such as prefixing tool names with a server identifier."
+      - <<: *manus
+        quote: "All browser-related tools start with browser_, and command-line tools with shell_"
+
+  - id: TD-08
+    surface: TD
+    title: Keep tool names to letters, digits, _ and -
+    practice: >-
+      Give each tool a name of 1 to 128 characters drawn from letters, digits, underscores and hyphens.
+    why: >-
+      The Claude API requires every tool name to match ^[a-zA-Z0-9_-]{1,128}$, and MCP asks for names of 1 to 128
+      characters.
+    scope: Claude API
+    observe: tool names in each generation's input.tools
+    kind: mechanical
+    test: td_name_pattern
+    criterion: >-
+      A tool name in a generation's input.tools that doesn't match ^[a-zA-Z0-9_-]{1,128}$ is a gap.
+    threshold: {characters: 128}
+    threshold_source: Anthropic
+    sources:
+      - <<: *define-tools
+        quote: "Must match the regex ^[a-zA-Z0-9_-]{1,128}$."
+      - <<: *mcp-tools
+        quote: "Tool names SHOULD be between 1 and 128 characters in length (inclusive)."
+
+  - id: TD-09
+    surface: TD
+    title: Constrain tool arguments to their schema
+    practice: >-
+      Turn on the platform's schema enforcement for tool calls: OpenAI strict mode, Gemini's VALIDATED mode, or
+      constrained decoding when self-hosting.
+    why: >-
+      In Gemini's VALIDATED mode the model ensures function schema adherence, and OpenAI's strict mode needs
+      additionalProperties set to false and every property marked required.
+    scope: all
+    observe: tool-call arguments in generation outputs, against each tool's parameters in input.tools
+    kind: mechanical
+    test: td_malformed_arguments
+    criterion: >-
+      A tool call whose arguments don't parse as JSON, or leave out a parameter that its tool's schema in input.tools
+      marks required, is a gap.
+    sources:
+      - <<: *gemini-function-calling
+        quote: "Model ensures function schema adherence."
+      - <<: *openai-function-calling
+        quote: "additionalProperties must be set to false for each object in the parameters"
+      - <<: *openai-function-calling
+        quote: "All fields in properties must be marked as required"
+    nvidia:
+      - title: "NVIDIA Dynamo: structural tags (v1.6.1)"
+        url: https://docs.nvidia.com/dynamo/parsing/structural-tag
+        why: With Dynamo's structural tags, tool arguments can be constrained to the function's JSON schema.
+
+  - id: TD-10
+    surface: TD
+    title: Show examples for complex inputs, sparingly
+    practice: >-
+      Prioritize descriptions, consider usage examples (such as Claude's input_examples) for complex tools, and check
+      whether they help each model.
+    why: >-
+      Anthropic suggests input_examples for complex tools and notes that examples add prompt tokens, while OpenAI warns
+      that adding examples may hurt performance for reasoning models.
+    scope: all
+    observe: >-
+      input_examples on each tool in input.tools, or example text in descriptions, against how complex each tool's
+      parameters are and whether the model is a reasoning model
+    kind: judgment
+    sources:
+      - <<: *define-tools
+        quote: "Prioritize descriptions, but consider using input_examples for complex tools."
+      - <<: *define-tools
+        quote: "Examples add to prompt tokens: ~20–50 tokens for simple examples, ~100–200 tokens for complex nested objects."
+      - <<: *openai-function-calling
+        quote: "Adding examples may hurt performance for reasoning models"
+
+  - id: TD-11
+    surface: TD
+    title: Ask for an explanation, not the model's reasoning
+    practice: >-
+      If a tool needs a rationale argument, ask for an explanation, never for the model's thinking or step-by-step
+      reasoning.
+    why: >-
+      On Claude, a parameter that asks for the model's thinking or step-by-step reasoning might lead to a
+      reasoning_extraction refusal.
+    scope: Claude API
+    observe: >-
+      parameter names and descriptions in input.tools: the digest lists, for the run to judge, parameters named
+      thinking, thoughts, reasoning or chain_of_thought, and descriptions that seem to ask for chain-of-thought
+    kind: judgment
+    sources:
+      - <<: *define-tools
+        quote: "Ask for an explanation, not reasoning."
+      - <<: *define-tools
+        quote: "A parameter that asks for the model's thinking or step-by-step reasoning might lead to a reasoning_extraction refusal."
+
+  - id: TD-13
+    surface: TD
+    title: Annotate MCP tools truthfully; hints are not security
+    practice: >-
+      Describe each MCP tool's behavior truthfully in its annotations, and treat annotations from servers you don't
+      trust as untrusted.
+    why: >-
+      Annotations are optional properties describing tool behavior, and the MCP specification says clients must
+      consider them untrusted unless they come from trusted servers.
+    scope: MCP
+    observe: not visible in traces
+    kind: judgment
+    sources:
+      - <<: *mcp-tools
+        quote: "Optional properties describing tool behavior"
+      - <<: *mcp-tools
+        quote: "clients MUST consider tool annotations to be untrusted unless they come from trusted servers."
+
+  # Tool results (TR)
+
+  - id: TR-01
+    surface: TR
+    title: Cap the size of every tool result
+    practice: >-
+      Bound every tool result with some combination of pagination, range selection, filtering and truncation, with
+      sensible default parameter values.
+    why: >-
+      Anthropic suggests these bounds for agent tools, and Claude Code restricts tool responses to 25,000 tokens by
+      default.
+    scope: all
+    observe: tool results in later generations' input.messages, and the output of tool observations
+    kind: mechanical
+    test: tr_result_size
+    criterion: >-
+      A tool result of more than 25,000 tokens (Claude Code's default limit) is a gap.
+    threshold: {tokens: 25000}
+    threshold_source: Anthropic
+    sources:
+      - <<: *writing-tools
+        quote: "We suggest implementing some combination of pagination, range selection, filtering, and/or truncation with sensible default parameter values."
+      - <<: *writing-tools
+        quote: "For Claude Code, we restrict tool responses to 25,000 tokens by default."
+
+  - id: TR-02
+    surface: TR
+    title: Make truncation self-explaining
+    practice: >-
+      When a tool result is cut, say so in the result and point the agent to the filters or pagination that reach the
+      rest.
+    why: >-
+      Truncation responses can steer agents towards more token-efficient tool use, such as filters or pagination.
+    scope: all
+    observe: "the text of tool results that were cut: truncation notices, cursors, offsets and file paths"
+    kind: both
+    test: tr_truncation_hint
+    criterion: >-
+      A tool result the engine finds cut (the truncated-tool-output flag) is a gap when nothing beside its cut marker
+      hints at a way to the rest (a cursor, page, offset, filter or file path) and nothing in it names one explicitly.
+    sources:
+      - <<: *writing-tools
+        quote: "Tool truncation and error responses can steer agents towards more token-efficient tool-use behaviors (using filters or pagination)."
+
+  - id: TR-03
+    surface: TR
+    title: Return meaningful identifiers
+    practice: >-
+      Return semantic, stable identifiers rather than opaque internal references, and resolve arbitrary IDs to
+      meaningful names where the model has to work with them.
+    why: >-
+      Anthropic found that resolving arbitrary UUIDs to meaningful language significantly improves Claude's precision
+      in retrieval tasks; its tool docs still accept UUIDs as stable identifiers, and MCP prefers opaque identifiers
+      to handles that encode internal structure.
+    scope: all
+    observe: the content of tool results
+    kind: mechanical
+    test: tr_bare_identifiers
+    criterion: >-
+      A JSON tool result holding 3 or more objects that carry a UUID-like value but no name, title or label field is a
+      gap.
+    threshold: {objects: 3}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *writing-tools
+        quote: "merely resolving arbitrary alphanumeric UUIDs to more semantically meaningful and interpretable language significantly improves Claude's precision in retrieval tasks."
+      - <<: *define-tools
+        quote: "Return semantic, stable identifiers (for example, slugs or UUIDs) rather than opaque internal references"
+      - <<: *mcp-tools
+        quote: "Handles that encode internal structure invite parsing or guessing; opaque identifiers do not."
+
+  - id: TR-04
+    surface: TR
+    title: Let the agent choose verbosity
+    practice: >-
+      For tools with large outputs, expose a parameter, such as a response_format enum, that lets the agent ask for
+      concise or detailed responses.
+    why: >-
+      Anthropic suggests a simple response_format enum so the agent controls whether a tool returns concise or
+      detailed responses.
+    scope: all
+    observe: each tool's parameters in input.tools, and the sizes of its results
+    kind: mechanical
+    test: tr_verbosity_control
+    criterion: >-
+      A tool whose results have a median of more than 5,000 tokens, and whose parameters include none for verbosity,
+      fields or limits (such as response_format, fields or limit), is a gap.
+    threshold: {median_tokens: 5000}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *writing-tools
+        quote: 'exposing a simple response_format enum parameter in your tool, allowing your agent to control whether tools return "concise" or "detailed" responses.'
+
+  - id: TR-06
+    surface: TR
+    title: Return actionable errors as tool results
+    practice: >-
+      Return tool failures to the model as tool results that clearly communicate specific, actionable improvements,
+      not opaque error codes or tracebacks.
+    why: >-
+      Models can use actionable feedback in tool execution errors to self-correct and retry with adjusted parameters,
+      which is why MCP asks clients to give those errors to the model.
+    scope: all
+    observe: tool results that report an error
+    kind: mechanical
+    test: tr_actionable_errors
+    criterion: >-
+      A tool result that holds a stack trace, or whose whole text is an error code or status with no message, is a
+      gap.
+    sources:
+      - <<: *writing-tools
+        quote: "prompt-engineer your error responses to clearly communicate specific and actionable improvements, rather than opaque error codes or tracebacks."
+      - <<: *mcp-tools
+        quote: "Tool Execution Errors contain actionable feedback that language models can use to self-correct and retry with adjusted parameters"
+      - <<: *mcp-tools
+        quote: "Clients SHOULD provide tool execution errors to language models to enable self-correction."
+
+  # Skills (SK)
+
+  - id: SK-01
+    surface: SK
+    title: Valid SKILL.md frontmatter
+    practice: >-
+      Give each skill a name of 1–64 characters, with no consecutive hyphens, that matches its folder, and a
+      description of 1–1,024 characters; on Claude, the name can't contain the reserved words anthropic or claude.
+    why: >-
+      The Agent Skills specification requires these limits, and Anthropic's guide adds the reserved words.
+    scope: Agent Skills
+    observe: >-
+      skill names and descriptions in the skill catalog (the system message or a skill tool's description), and
+      SKILL.md frontmatter in activation results
+    kind: mechanical
+    test: sk_frontmatter
+    criterion: >-
+      A skill whose name is longer than 64 characters, has consecutive hyphens or differs from its folder's name, or
+      whose description is longer than 1,024 characters, is a gap.
+    threshold: {name_characters: 64, description_characters: 1024}
+    threshold_source: Agent Skills
+    sources:
+      - <<: *skills-spec
+        quote: "Must be 1-64 characters"
+      - <<: *skills-spec
+        quote: "Must not contain consecutive hyphens (--)"
+      - <<: *skills-spec
+        quote: "Must match the parent directory name"
+      - <<: *skills-spec
+        quote: "Must be 1-1024 characters"
+      - <<: *skill-authoring
+        quote: "Cannot contain reserved words: anthropic, claude"
+
+  - id: SK-02
+    surface: SK
+    title: Descriptions that trigger correctly
+    practice: >-
+      Describe what the skill does and when to use it, in the third person, with specific keywords that help agents
+      identify relevant tasks.
+    why: >-
+      The description is injected into the system prompt, where an inconsistent point of view can cause discovery
+      problems, and listings may cut it: Claude Code truncates description and when_to_use at 1,536 characters.
+    scope: Agent Skills
+    observe: skill descriptions in the skill catalog, and activation calls relative to user requests
+    kind: both
+    test: sk_description_trigger
+    criterion: >-
+      A skill description in the catalog that never says when to use the skill (no 'when' or 'use for' clause), or
+      that speaks in the first or second person ('I can', 'you can'), is a gap.
+    sources:
+      - <<: *skills-spec
+        quote: "Should describe both what the skill does and when to use it"
+      - <<: *skills-spec
+        quote: "Should include specific keywords that help agents identify relevant tasks"
+      - <<: *skill-authoring
+        quote: "Always write in third person. The description is injected into the system prompt, and inconsistent point-of-view can cause discovery problems."
+      - <<: *claude-code-skills
+        quote: "the combined description and when_to_use text is truncated at 1,536 characters in the skill listing to reduce context usage."
+
+  - id: SK-03
+    surface: SK
+    title: "Progressive disclosure: a small catalog, resources on demand"
+    practice: >-
+      Follow the Agent Skills client guide's loading model: about 50–100 tokens per skill in the startup catalog, and
+      no eager reads of a skill's bundled resources when it activates.
+    why: >-
+      The guide sizes the catalog at about 50–100 tokens per skill, and says an activation that lists bundled
+      resources should not eagerly read them.
+    scope: Agent Skills
+    observe: >-
+      the skill catalog in the system message or a skill tool's description, whole skill bodies in early inputs,
+      and reads of bundled files at activation
+    kind: judgment
+    sources:
+      - <<: *skills-client
+        quote: "~50-100 tokens per skill"
+      - <<: *skills-client
+        quote: "should not eagerly read them"
+
+  - id: SK-04
+    surface: SK
+    title: Keep SKILL.md bodies short
+    practice: >-
+      Keep the SKILL.md body under 500 lines, with its instructions under about 5,000 tokens.
+    why: >-
+      Anthropic advises a body under 500 lines for optimal performance, and the Agent Skills specification recommends
+      instructions under 5,000 tokens.
+    scope: Agent Skills
+    observe: the SKILL.md body in an activation result
+    kind: mechanical
+    test: sk_body_size
+    criterion: >-
+      A skill body, as loaded into the context, of 500 lines or more, or of 5,000 tokens or more, is a gap.
+    threshold: {lines: 500, tokens: 5000}
+    threshold_source: Agent Skills
+    sources:
+      - <<: *skills-spec
+        quote: "Keep your main SKILL.md under 500 lines."
+      - <<: *skills-spec
+        quote: "(< 5000 tokens recommended)"
+      - <<: *skill-authoring
+        quote: "Keep the SKILL.md body under 500 lines for optimal performance."
+
+  - id: SK-05
+    surface: SK
+    title: References one level deep and navigable
+    practice: >-
+      Link every reference file directly from SKILL.md, one level deep, and start any reference file longer than 100
+      lines with a table of contents.
+    why: >-
+      Claude might preview a file with commands such as head -100 rather than read it whole, resulting in incomplete
+      information.
+    scope: Agent Skills
+    observe: the text of a skill's reference files, where a read result shows it
+    kind: mechanical
+    test: sk_reference_toc
+    criterion: >-
+      A skill's reference file of more than 100 lines with no table of contents at its top is a gap.
+    threshold: {lines: 100}
+    threshold_source: Anthropic
+    sources:
+      - <<: *skills-spec
+        quote: "Keep file references one level deep from SKILL.md. Avoid deeply nested reference chains."
+      - <<: *skill-authoring
+        quote: "Claude might use commands such as head -100 to preview content rather than reading entire files, resulting in incomplete information."
+      - <<: *skill-authoring
+        quote: "For reference files longer than 100 lines, include a table of contents at the top."
+
+  - id: SK-06
+    surface: SK
+    title: Activate skills by valid name
+    practice: >-
+      Constrain skill activation to the set of valid skill names, for example with an enum in the tool schema, and
+      hide filtered skills from the catalog rather than list them and block them at activation time.
+    why: >-
+      The Agent Skills client guide recommends both: the name parameter constrained to valid skill names (an enum is
+      its example), and filtered skills hidden entirely rather than blocked at activation time.
+    scope: Agent Skills
+    observe: the activation tool's schema, the skill names that activation calls ask for, and the catalog
+    kind: both
+    test: sk_activation
+    criterion: >-
+      A call that activates a skill name the catalog doesn't list is a gap.
+    sources:
+      - <<: *skills-client
+        quote: "constrain the name parameter to the set of valid skill names (e.g., as an enum in the tool schema)."
+      - <<: *skills-client
+        quote: "Hide filtered skills entirely from the catalog rather than listing them and blocking at activation time."
+
+  - id: SK-07
+    surface: SK
+    title: Protect loaded skills; detect truncation
+    practice: >-
+      Exempt activated skill content from pruning, keep skill bodies within what a re-attach keeps (Claude Code keeps
+      the first 5,000 tokens of each), and check that each skill loaded whole.
+    why: >-
+      Losing skill content mid-conversation silently degrades the agent's performance without any visible error.
+    scope: Agent Skills
+    observe: activation results, and skill content before and after a compaction
+    kind: mechanical
+    test: sk_skill_truncated
+    criterion: >-
+      A skill's activation result that the engine finds cut (the truncated-tool-output flag) is a gap.
+    sources:
+      - <<: *skills-client
+        quote: "exempt skill content from pruning"
+      - <<: *skills-client
+        quote: "losing them mid-conversation silently degrades the agent's performance without any visible error."
+      - <<: *claude-code-skills
+        quote: "Claude Code re-attaches the most recent invocation of each skill after the summary, keeping the first 5,000 tokens of each."
+
+  - id: SK-08
+    surface: SK
+    title: Put deterministic steps in scripts
+    practice: >-
+      Ship scripts for deterministic operations rather than have the model write that code, and give the scripts
+      helpful error messages.
+    why: >-
+      Anthropic prefers scripts for deterministic operations: they save tokens, with no need to include their code in
+      context.
+    scope: Agent Skills
+    observe: shell or code-execution calls that run a skill's scripts, against code the model writes itself, and script errors
+    kind: judgment
+    sources:
+      - <<: *skill-authoring
+        quote: "Prefer scripts for deterministic operations"
+      - <<: *skill-authoring
+        quote: "Save tokens (no need to include code in context)"
+      - <<: *skills-spec
+        quote: "Include helpful error messages"
+
+  - id: SK-09
+    surface: SK
+    title: Consider a trust check for project-level skills
+    practice: >-
+      Consider gating the loading of project-level skills on a trust check, and treat allowed-tools as experimental.
+    why: >-
+      The Agent Skills client guide suggests considering a trust check before project-level skills load, and the
+      specification marks allowed-tools as experimental, with support that may vary between agent implementations.
+    scope: Agent Skills
+    observe: where the catalog's skills come from (project or user paths), and tool calls made while a skill is active
+    kind: judgment
+    sources:
+      - <<: *skills-client
+        quote: "Consider gating project-level skill loading on a trust check"
+      - <<: *skills-spec
+        quote: "Experimental. Support for this field may vary between agent implementations"
+
+  # System prompt (SP)
+
+  - id: SP-01
+    surface: SP
+    title: Write the system prompt at the right altitude
+    practice: >-
+      Write the system prompt at the right altitude: specific enough to give the model concrete signals, without
+      hardcoding complex, brittle logic.
+    why: >-
+      Anthropic names hardcoded, brittle logic and vague, high-level guidance as the two common failure modes on
+      either side of the right altitude.
+    scope: all
+    observe: the system message
+    kind: judgment
+    sources:
+      - <<: *context-engineering
+        quote: "The right altitude is the Goldilocks zone between two common failure modes."
+      - <<: *context-engineering
+        quote: "hardcoding complex, brittle logic in their prompts"
+      - <<: *context-engineering
+        quote: "vague, high-level guidance that fails to give the LLM concrete signals"
+
+  - id: SP-02
+    surface: SP
+    title: Structure the prompt into labeled sections
+    practice: >-
+      Organize the system prompt into distinct sections, such as background information, instructions, tool guidance
+      and output description, marked with XML tags or Markdown headers.
+    why: >-
+      Anthropic recommends organizing an agent's prompts into distinct sections like these.
+    scope: all
+    observe: headers and tags in the system message
+    kind: both
+    test: sp_sections
+    criterion: >-
+      A system message of more than 2,000 tokens with fewer than 3 Markdown headers or XML-tagged sections is a gap.
+    threshold: {tokens: 2000, sections: 3}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *context-engineering
+        quote: "We recommend organizing prompts into distinct sections (like <background_information>, <instructions>, ## Tool guidance, ## Output description, etc)"
+
+  - id: SP-05
+    surface: SP
+    title: Say when, and when not, to use each tool
+    practice: >-
+      Use the system prompt to describe when, and when not, to use each tool.
+    why: >-
+      OpenAI's function-calling guide puts this guidance in the system prompt.
+    scope: all
+    observe: the system message, the tools in input.tools, and the tools the agent calls
+    kind: both
+    test: sp_tool_guidance
+    criterion: >-
+      A tool offered in input.tools that the system message never names, and that no model call in the review's
+      traces calls, is a gap.
+    sources:
+      - <<: *openai-function-calling
+        quote: "Use the system prompt to describe when (and when not) to use each function"
+
+  - id: SP-07
+    surface: SP
+    title: Use a few diverse, canonical examples
+    practice: >-
+      Curate a few diverse, canonical examples of the agent's expected behavior, with small structured variations, and
+      check whether examples help a reasoning model at all.
+    why: >-
+      Anthropic recommends diverse, canonical examples and Manus warns against few-shotting yourself into a rut, while
+      OpenAI notes that adding examples may hurt performance for reasoning models.
+    scope: all
+    observe: examples in the system message, and repeated action patterns across steps
+    kind: judgment
+    sources:
+      - <<: *context-engineering
+        quote: "curate a set of diverse, canonical examples that effectively portray the expected behavior of the agent."
+      - <<: *manus
+        quote: "…small amounts of structured variation"
+      - <<: *manus
+        quote: "don't few-shot yourself into a rut"
+      - <<: *openai-function-calling
+        quote: "Adding examples may hurt performance for reasoning models"
+
+  - id: SP-08
+    surface: SP
+    title: Keep timestamps out of the start of the system prompt
+    practice: >-
+      Keep timestamps, above all ones precise to the second, out of the beginning of the system prompt.
+    why: >-
+      Manus notes that a timestamp at the beginning of the system prompt, especially one precise to the second, kills
+      the cache hit rate.
+    scope: all
+    observe: the system message of each generation
+    kind: mechanical
+    test: sp_timestamp_at_start
+    criterion: >-
+      A system message with a timestamp in its first 1,000 characters is a gap: a date and time, or a time to the
+      second, that a label says is now, or a time that changes between consecutive calls of one agent in the trace.
+    threshold: {characters: 1000}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *manus
+        quote: "Including a timestamp—especially one precise to the second—at the beginning of the system prompt…"
+      - <<: *manus
+        quote: "…kills your cache hit rate."
+
+  # Context (CX)
+
+  - id: CX-01
+    surface: CX
+    title: Keep the prefix stable and the history append-only
+    practice: >-
+      Leave earlier actions and observations unchanged from step to step, and serialize the context deterministically,
+      with tools in a stable order.
+    why: >-
+      Manus advises against modifying earlier actions or observations, and MCP notes that deterministic ordering lets
+      clients cache the tool list and improves prompt cache hit rates.
+    scope: all
+    observe: "consecutive model calls of one agent in a trace: the order of input.tools and the earlier messages"
+    kind: mechanical
+    test: cx_stable_prefix
+    criterion: >-
+      Between consecutive model calls of the same agent in a trace, the same tools offered in a different order, or an
+      earlier message changed other than by compaction, is a gap.
+    sources:
+      - <<: *manus
+        quote: "Avoid modifying previous actions or observations. Ensure your serialization is deterministic"
+      - <<: *mcp-tools
+        quote: "Deterministic ordering enables clients to reliably cache the tool list and improves LLM prompt cache hit rates when tools are included in model context."
+
+  - id: CX-02
+    surface: CX
+    title: Measure cache hit rate and design for it
+    practice: >-
+      Track the share of input tokens read from the prompt cache at each step, and shape the context to keep it high.
+    why: >-
+      Manus calls KV-cache hit rate the single most important metric for a production-stage AI agent.
+    scope: all
+    observe: the cache fields in each generation's usage (for example cache_read_input_tokens)
+    kind: mechanical
+    test: cx_cache_hit_rate
+    criterion: >-
+      A model call that reads 10,000 or more prompt tokens with less than 50% of them from the cache (the low-cache
+      flag) is a gap.
+    threshold: {prompt_tokens: 10000, cached_percent: 50}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *manus
+        quote: "KV-cache hit rate is the single most important metric for a production-stage AI agent."
+
+  - id: CX-03
+    surface: CX
+    title: Don't change the tool set mid-run
+    practice: >-
+      Avoid adding or removing tools in the middle of a run.
+    why: >-
+      Manus advises against dynamically adding or removing tools mid-iteration.
+    scope: all
+    observe: input.tools across the model calls of a trace
+    kind: mechanical
+    test: cx_tool_set_changes
+    criterion: >-
+      A tool added to or removed from input.tools between consecutive model calls of the same agent in a trace is a
+      gap.
+    sources:
+      - <<: *manus
+        quote: "Avoid dynamically adding or removing tools mid-iteration."
+
+  - id: CX-05
+    surface: CX
+    title: Clear old tool results when compacting
+    practice: >-
+      When compacting the context, consider clearing old tool results, and keep the URL of any web page whose content
+      you drop.
+    why: >-
+      Anthropic counts tool result clearing among the safest, lightest-touch forms of compaction, and Manus drops a web
+      page's content as long as its URL is kept; Manus also leaves wrong turns in the context (CX-06).
+    scope: all
+    observe: >-
+      large tool results still carried verbatim in later model calls' input, and what replaces any that are cleared
+      (a URL, a path or an ID)
+    kind: judgment
+    sources:
+      - <<: *context-engineering
+        quote: "one of the safest lightest touch forms of compaction"
+      - <<: *manus
+        quote: "the content of a web page can be dropped as long as the URL is preserved."
+
+  - id: CX-06
+    surface: CX
+    title: Keep recent failures visible
+    practice: >-
+      Leave failed actions and their error results in the context rather than remove them.
+    why: >-
+      Manus leaves the wrong turns in the context, which pulls against clearing old tool results (CX-05).
+    scope: all
+    observe: error results in later model calls' input
+    kind: mechanical
+    test: cx_errors_kept
+    criterion: >-
+      A failed tool result that drops out of the same agent's input within 3 model calls, with no compaction, is a
+      gap.
+    threshold: {calls: 3}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *manus
+        quote: "Leave the wrong turns in the context"
+
+  - id: CX-07
+    surface: CX
+    title: Keep notes outside the context window
+    practice: >-
+      For long tasks, have the agent write notes or a to-do list outside the context window, and recite them as it
+      works.
+    why: >-
+      In Anthropic's note-taking, the agent regularly writes notes persisted to memory outside the context window, and
+      Manus manipulates attention through recitation.
+    scope: all
+    observe: tool calls that write or read notes, to-do or memory files
+    kind: judgment
+    sources:
+      - <<: *context-engineering
+        quote: "the agent regularly writes notes persisted to memory outside of the context window."
+      - <<: *manus
+        quote: "Manipulate attention through recitation"
+
+  - id: CX-08
+    surface: CX
+    title: Fetch context just in time
+    practice: >-
+      Keep lightweight identifiers (file paths, stored queries, web links) in context, and load what they point to
+      when it is needed.
+    why: >-
+      Anthropic describes agents built with this 'just in time' approach as maintaining lightweight identifiers.
+    scope: all
+    observe: large static content in the system message or first input, against later retrieval or read calls
+    kind: judgment
+    sources:
+      - <<: *context-engineering
+        quote: "agents built with the 'just in time' approach maintain lightweight identifiers (file paths, stored queries, web links, etc.)"
+
+  - id: CX-09
+    surface: CX
+    title: Have sub-agents return condensed summaries
+    practice: >-
+      When a sub-agent works for the lead agent, have it return only a condensed, distilled summary of its work.
+    why: >-
+      In Anthropic's design each sub-agent returns a condensed, distilled summary of its work, often 1,000–2,000
+      tokens.
+    scope: all
+    observe: sub-agent outputs passed back to the parent agent
+    kind: both
+    test: cx_subagent_return_size
+    criterion: >-
+      A sub-agent's output, as passed back to its parent, of more than 4,000 tokens is a gap.
+    threshold: {tokens: 4000}
+    threshold_source: reviewer-set
+    sources:
+      - <<: *context-engineering
+        quote: "returns only a condensed, distilled summary of its work (often 1,000-2,000 tokens)"
+
+  # Model configuration (MC)
+
+  - id: MC-05
+    surface: MC
+    title: Leave tool_choice on auto
+    practice: >-
+      Default tool_choice to auto and keep it the same through a run; force a tool only on a model that accepts it,
+      knowing that forcing skips thinking.
+    why: >-
+      On Claude, forcing a tool skips thinking on every model that accepts forced tool use, Opus 5.5, Sonnet 5.5,
+      Fable 5.1 and Mythos 5.1 return a 400 error for it, and changing tool_choice invalidates cached message blocks.
+    scope: Claude API
+    observe: tool_choice and the thinking settings in each generation's modelParameters
+    kind: mechanical
+    test: mc_tool_choice
+    criterion: >-
+      A model call that forces a tool (tool_choice any or tool) while thinking is on, or whose tool_choice differs from
+      the previous call of the same agent in a trace, is a gap.
+    sources:
+      - <<: *define-tools
+        quote: "return a 400 error"
+      - <<: *define-tools
+        quote: "Forcing a tool also skips thinking on every model that accepts forced tool use"
+      - <<: *define-tools
+        quote: "changes to the tool_choice parameter will invalidate cached message blocks."
+
+  - id: MC-06
+    surface: MC
+    title: Turn parallel calls off where one call, or strict mode, must hold
+    practice: >-
+      Set parallel_tool_calls to false where exactly zero or one tool call is wanted, and on fine-tuned models whose
+      tools rely on strict mode.
+    why: >-
+      On OpenAI, parallel_tool_calls set to false ensures exactly zero or one tool is called, and on a fine-tuned
+      model, multiple function calls in one turn disable strict mode for those calls.
+    scope: OpenAI API
+    observe: the model id, input.tools[].strict, and the tool calls in each output
+    kind: mechanical
+    test: mc_parallel_strict
+    criterion: >-
+      A fine-tuned OpenAI model (an ft: model id) whose output holds two or more calls to tools marked strict is a gap.
+    sources:
+      - <<: *openai-function-calling
+        quote: "exactly zero or one tool is called."
+      - <<: *openai-function-calling
+        quote: "the model calls multiple functions in one turn then strict mode will be disabled for those calls"
+
+  # Safety (SF)
+
+  - id: SF-03
+    surface: SF
+    title: Validate tool results before the model reads them
+    practice: >-
+      Validate tool results before passing them to the model.
+    why: >-
+      The MCP specification asks clients to validate tool results before passing them to the LLM.
+    scope: all
+    observe: tool results in later model calls' input, and the calls that follow them
+    kind: judgment
+    sources:
+      - <<: *mcp-tools
+        quote: "Validate tool results before passing to LLM"
+
+  - id: SF-04
+    surface: SF
+    title: Keep a human able to deny tool calls
+    practice: >-
+      Give a human the ability to deny tool invocations, and show the user a tool's inputs before calling the
+      server.
+    why: >-
+      The MCP specification says there should always be a human in the loop with the ability to deny tool
+      invocations, for trust and safety and security, and that clients should show tool inputs to the user first, to
+      avoid malicious or accidental data exfiltration.
+    scope: all
+    observe: side-effecting tool calls, and any approval or interrupt observation before them
+    kind: both
+    test: sf_unconfirmed_side_effects
+    criterion: >-
+      In a trace that records approvals, a call to a tool named for a side effect (delete, remove, send, post, pay,
+      transfer, purchase, deploy) and marked as one in its definition, with no approval or interrupt observation before
+      it or first inside it, is a gap.
+    sources:
+      - <<: *mcp-tools
+        quote: "For trust & safety and security, there SHOULD always be a human in the loop with the ability to deny tool invocations."
+      - <<: *mcp-tools
+        quote: "Show tool inputs to the user before calling the server, to avoid malicious or accidental data exfiltration"
+
+  - id: SF-08
+    surface: SF
+    title: Log tool usage for audit
+    practice: >-
+      Log every tool call for audit.
+    why: >-
+      The MCP specification asks clients to log tool usage for audit purposes.
+    scope: all
+    observe: tool calls in generation outputs, against tool observations and later tool results
+    kind: mechanical
+    test: sf_unlogged_tool_calls
+    criterion: >-
+      A tool call in a generation's output whose execution the trace never records (no tool observation, and no result
+      in a later model call's input) is a gap.
+    sources:
+      - <<: *mcp-tools
+        quote: "Log tool usage for audit purposes"

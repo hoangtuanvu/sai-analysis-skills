@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --surface-2: #f3f2ee; --band: #f4f3ef;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11, 11, 11, 0.10);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4;
+  --gap-fill: #d9d8d2; --hatch: #a9a8a2;
+  --crit: #d03b3b; --serious: #ec835a; --warn: #fab219; --link: #1c5cab;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #222220; --band: #151514;
+    --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255, 255, 255, 0.10);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181;
+    --gap-fill: #383835; --hatch: #5c5b57; --link: #86b6ef;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 32px 24px 64px; }
+a { color: var(--link); }
+code, .mono { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+h1 { font-size: 30px; line-height: 1.2; margin: 6px 0 10px; letter-spacing: -0.01em; }
+h2 { font-size: 21px; margin: 0 0 14px; letter-spacing: -0.005em; }
+h3 { font-size: 16px; margin: 22px 0 8px; }
+h4 { font-size: 16px; margin: 4px 0 6px; }
+p { margin: 0 0 10px; }
+section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 24px 26px; margin: 18px 0; }
+.eyebrow { color: var(--muted); font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.06em; margin: 0; }
+.scope { color: var(--ink-2); margin: 0; }
+.pill { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: 1px 9px;
+  font-size: 12px; color: var(--ink-2); background: var(--surface-2); white-space: nowrap; }
+.pill.gap { border-color: var(--crit); color: var(--ink); } .pill.met { border-color: var(--s3); color: var(--ink); }
+.tag { display: inline-block; border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 11.5px;
+  color: var(--ink-2); background: var(--surface-2); white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 4px 0 18px; }
+.tile { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.tile .label { color: var(--ink-2); font-size: 12.5px; }
+.tile .value { font-size: 26px; font-weight: 650; line-height: 1.25; margin: 2px 0; }
+.tile .sub { color: var(--muted); font-size: 12px; }
+ul.summary li { margin: 0 0 6px; }
+figure { margin: 6px 0 14px; }
+figcaption { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+.chart { width: 100%; height: auto; display: block; }
+.chart .s1 { fill: var(--s1); } .chart .s2 { fill: var(--s2); } .chart .s3 { fill: var(--s3); }
+.chart .s4 { fill: var(--s4); } .chart .s5 { fill: var(--s5); } .chart .gap { fill: var(--gap-fill); }
+.chart .hatch-line { stroke: var(--hatch); stroke-width: 2; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; } .chart .axis { stroke: var(--axis); stroke-width: 1; }
+.chart .ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .lbl { fill: var(--ink-2); font-size: 12px; }
+.chart .val { fill: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .lane-band { fill: var(--band); stroke: var(--border); }
+.chart .lane-name { fill: var(--ink); font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; }
+.chart .lane-note { fill: var(--muted); font-size: 11px; }
+.chart .box { fill: var(--surface); stroke: var(--axis); stroke-width: 1; }
+.chart .box.flagged { stroke: var(--crit); stroke-width: 2; }
+.chart .step { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.chart .note { fill: var(--ink-2); font-size: 11.5px; }
+.chart .edge { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+.chart .arrow-head { fill: var(--ink-2); }
+.chart .loop-label { fill: var(--muted); font-size: 11px; font-style: italic; }
+.chart .badge { fill: var(--crit); } .chart .badge-text { fill: #ffffff; font-size: 11px; font-weight: 700; }
+.chart .box.hub { fill: var(--surface-2); }
+.chart .box.idle { fill: var(--surface-2); stroke-dasharray: 4 3; }
+.chart .chip.answer, .chart .legend-answer { fill: var(--ink); }
+.chart .chip.err { stroke: var(--crit); stroke-width: 2; }
+.chart .chip-x { fill: #ffffff; font-size: 9px; font-weight: 700; }
+.chart .lifeline { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart .edge.ret { stroke-width: 1.2; stroke-dasharray: 4 3; }
+.chart .edge.ret.err { stroke: var(--crit); }
+.chart .bracket { stroke: var(--axis); stroke-width: 2; }
+.idle { color: var(--muted); }
+code.whole { white-space: nowrap; overflow-wrap: normal; }
+ul.notes { padding-left: 18px; } ul.notes li { margin: 0 0 6px; }
+.agent-block { margin-top: 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0 12px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+td.nowrap code { white-space: nowrap; overflow-wrap: normal; }
+.finding, .rec { border: 1px solid var(--border); border-left: 5px solid var(--axis); border-radius: 10px;
+  padding: 14px 16px; margin: 12px 0; background: var(--surface); break-inside: avoid; }
+.finding.high { border-left-color: var(--crit); } .finding.medium { border-left-color: var(--serious); }
+.finding.low { border-left-color: var(--warn); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--ink-2); font-size: 12.5px; }
+.sev { font-weight: 700; color: var(--ink); }
+.evidence { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+.evidence li { margin: 3px 0; }
+.evidence .k { color: var(--muted); }
+.cite { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; } .cite + .cite { margin-top: 4px; }
+.anchor { color: var(--muted); text-decoration: none; font-weight: 600; margin-right: 6px; }
+.nvidia { margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13.5px; }
+.nvidia .title { font-weight: 600; }
+.small { color: var(--muted); font-size: 12.5px; }
+.revision { border: 1px solid var(--border); border-left: 5px solid var(--s1); border-radius: 10px;
+  padding: 14px 16px; margin: 12px 0; background: var(--surface); }
+.revise { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.revise > div { min-width: 0; }
+.revise .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin: 0; }
+pre.diff { margin: 4px 0 0; padding: 8px 0; background: var(--surface-2); border-radius: 6px; overflow-x: auto;
+  font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap;
+  overflow-wrap: anywhere; }
+pre.diff .line { display: block; padding: 0 10px; }
+pre.diff .line.del { background: color-mix(in srgb, var(--crit) 13%, transparent); box-shadow: inset 3px 0 var(--crit); }
+pre.diff .line.add { background: color-mix(in srgb, var(--s3) 16%, transparent); box-shadow: inset 3px 0 var(--s3); }
+pre.diff .line.del::before { content: "− "; color: var(--crit); }
+pre.diff .line.add::before { content: "+ "; color: var(--s3); }
+footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
+@media (max-width: 640px) {
+  .wrap { padding: 20px 16px 48px; } section { padding: 18px 16px; } h1 { font-size: 24px; }
+  .revise { grid-template-columns: 1fr; }
+}
+@media print {
+  :root { color-scheme: light; }
+  body { background: #ffffff; } .wrap { max-width: none; padding: 0; }
+  section { border: none; padding: 0; margin: 0 0 18px; break-before: page; }
+  section#summary { break-before: auto; }
+  .tile, .finding, .rec, figure { break-inside: avoid; }
+  .revise { grid-template-columns: 1fr; }
+  pre.diff .line.del, pre.diff .line.add { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+{% macro spans(rows, more=0, label="") %}<ul class="evidence">{% for ev in rows %}<li>{% for k, v in ev.parts %}<span class="k">{{ k }}</span> <code>{{ v }}</code>{{ " · " if not loop.last }}{% endfor %}{% if ev.note %} — {{ ev.note }}{% endif %}</li>{% endfor %}{% if more %}<li class="small">+{{ more }} more{% if label %} in {{ label }}{% endif %}</li>{% endif %}</ul>{% endmacro %}
+{% macro cites(rules) %}{% for c in rules %}<p class="cite">Best practice: <span class="pill {{ c.status }}">{{ c.word }}</span> <strong>{{ c.title }}</strong>{% if c.scope %} <span class="tag">{{ c.scope }}</span>{% endif %} <span class="small">{{ c.id }}</span>{% if c.sources %} — {% for publisher, title, url in c.sources %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ publisher }}, {{ title }}</a>{{ "; " if not loop.last }}{% endfor %}{% endif %}</p>{% endfor %}{% endmacro %}
+<main class="wrap">
+<header>
+  <p class="eyebrow">Agent trace review · {{ generated }} · level: {{ level }}{% if audience != "customer" %} · for: {{ audience }}{% endif %}</p>
+  <h1>{{ title }}</h1>
+  <p class="scope">{{ scope.count }} trace{{ "s" if scope.count != 1 }} ({{ scope.files }}){% if scope.period %} · {{ scope.period }}{% endif %}</p>
+  {% if scope.harness %}<p class="scope small">{{ scope.harness }}</p>{% endif %}
+</header>
+
+<section id="summary">
+  <h2>Summary</h2>
+  <div class="tiles">
+  {% for label, value, sub in tiles %}
+    <div class="tile"><div class="label">{{ label }}</div><div class="value">{{ value }}</div><div class="sub">{{ sub }}</div></div>
+  {% endfor %}
+  </div>
+  <ul class="summary">
+  {% for item in summary %}<li>{{ item }}</li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section id="harness">
+  <h2>The harness, reconstructed</h2>
+  <figure>{{ lanes }}<figcaption>Reconstructed from the traces. A red outline marks a step with a finding; follow its badge.</figcaption></figure>
+  {{ narrative }}
+  {% if components %}
+  <h3>Components</h3>
+  <div class="scroll"><table><thead><tr><th>Component</th><th>Layer</th><th>Evidence</th></tr></thead><tbody>
+  {% for c in components %}<tr><td>{{ c.name }}</td><td>{{ c.layer }}</td><td>{{ c.evidence }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% if unknowns %}
+  <h3>What the traces can't show</h3>
+  <ul>{% for u in unknowns %}<li>{{ u }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+{% if agent %}
+<section id="agent">
+  <h2>Inside the agent</h2>
+  {{ agent.summary }}
+  {% if agent.configs|length > 1 %}
+  <p>These traces come from {{ agent.configs|length }} differently set-up agents: {% for c in agent.configs %}<strong>{{ c.name }}</strong> ({{ c.traces|join(", ") }}){% if c.change %}, which {{ c.change }}{% endif %}{{ "; " if not loop.last else "." }}{% endfor %}</p>
+  {% endif %}
+  {% if agent.notes %}
+  <ul class="notes">{% for part, text in agent.notes %}<li><strong>{{ part }}.</strong> {{ text }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% for c in agent.configs %}
+  <div class="agent-block">
+  <h3>{{ c.name }}{% if c.name != c.key %} <span class="small">({{ c.key }})</span>{% endif %} · {{ c.traces|join(", ") }}</h3>
+  <figure>{{ c.flow }}<figcaption>How work moves: the model in the middle, the places it reads from on the left, the places it acts on on the right. Arrowheads show which way things go; labels count calls and characters. A dashed box was offered but never called.</figcaption></figure>
+  <h4>Tools by where they come from</h4>
+  <div class="scroll"><table><thead><tr><th>Source</th><th>Tools (×calls; grey: never called)</th><th class="num">Calls</th><th class="num">Characters back</th><th class="num">Errors</th></tr></thead><tbody>
+  {% for r in c.sources %}<tr><td>{{ r.source }}</td><td>{% for name, calls, idle in r.tools %}<code class="{{ 'idle' if idle }}">{{ name }}</code>{% if calls %} ×{{ calls }}{% endif %}{{ ", " if not loop.last }}{% endfor %}</td><td class="num">{{ "{:,}".format(r.calls) }}</td><td class="num">{{ "{:,}".format(r.chars) }}</td><td class="num">{{ r.errors }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% if c.servers %}
+  <h4>MCP servers</h4>
+  <div class="scroll"><table><thead><tr><th>Server</th><th>Kind</th><th>Role</th><th>Tools (parameters; * required)</th><th class="num">Calls</th><th class="num">Characters back</th><th class="num">Escaped</th><th class="num">Moved to a file</th><th class="num">Errors</th><th>Never called</th></tr></thead><tbody>
+  {% for s in c.servers %}<tr><td class="nowrap"><code>{{ s.name }}</code></td><td>{{ s.kind }}</td><td>{{ s.role }}</td><td>{% for t in s.tools %}<code class="whole">{{ t }}</code>{% if not loop.last %}<br>{% endif %}{% endfor %}</td><td class="num">{{ s.calls }}</td><td class="num">{{ "{:,}".format(s.chars) }}</td><td class="num">{{ s.escaped }}</td><td class="num">{{ s.evicted }}</td><td class="num">{{ s.errors }}</td><td class="idle">{{ s.idle|join(", ") or "–" }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  <h4>File system and shell</h4>
+  {% if c.config.sandbox %}<p class="small">Sandbox settings: {% for k, v in c.config.sandbox %}<code>{{ k }} = {{ v }}</code>{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if c.folders %}
+  <div class="scroll"><table><thead><tr><th>Folder</th><th class="num">Read</th><th class="num">Wrote</th><th class="num">Edited</th><th class="num">Listed or searched</th><th class="num">Named by the shell</th><th class="num">Other tools</th><th class="num">Results moved here</th><th class="num">Read back</th></tr></thead><tbody>
+  {% for f in c.folders %}<tr><td><code>{{ f.folder }}</code></td>{% for k in ("read", "write", "edit", "list", "run", "other", "evicted", "read_back") %}<td class="num">{{ f[k] or "" }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="small">No file tool named a folder.</p>{% endif %}
+  {% if c.shell.calls %}<p class="small">The shell ran {{ c.shell.calls }} command{{ "s" if c.shell.calls != 1 }}{% if c.shell.errors %} ({{ c.shell.errors }} failed){% endif %}: programs {% for k, v in c.shell.programs.items() %}<code>{{ k }}</code> ×{{ v }}{{ ", " if not loop.last }}{% endfor %}{% if c.shell.scripts %}; scripts {% for k, v in c.shell.scripts.items() %}<code>{{ k }}</code> ×{{ v }}{{ ", " if not loop.last }}{% endfor %}{% endif %}{% if c.shell.dur_s %}; timed runs took {{ "%.2f"|format(c.shell.dur_s.median) }} s at the median{% endif %}.</p>{% endif %}
+  <h4>Skills</h4>
+  {% if c.skills %}
+  <div class="scroll"><table><thead><tr><th>Skill</th><th class="num">Loaded (characters)</th><th class="num">Cut</th><th class="num">Files read</th><th class="num">Scripts run</th><th>Imported</th></tr></thead><tbody>
+  {% for s in c.skills %}<tr><td><code>{{ s.skill }}</code></td><td class="num">{{ "{:,}".format(s.loaded.chars) if s.loaded else "–" }}</td><td class="num">{{ "{:,}".format(s.loaded.cut) if s.loaded and s.loaded.cut else "–" }}</td><td class="num">{{ s.files_read }}</td><td class="num">{{ s.scripts_run }}</td><td>{{ "yes" if s.imported else "" }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% if c.unused_skills %}<p class="small">Offered and never used here: {% for s in c.unused_skills %}<code>{{ s }}</code>{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if not c.skills and not c.unused_skills %}<p class="small">No skills in these traces.</p>{% endif %}
+  <h4>Settings and hooks</h4>
+  <ul class="small">
+    <li>Model{{ "s" if c.config.models|length != 1 }}: {{ c.config.models|join(", ") or "–" }}{% if c.config.sampling %} · {% for k, v in c.config.sampling %}{{ k }} = {{ v }}{{ ", " if not loop.last }}{% endfor %}{% endif %}</li>
+    <li>Subagents: {{ c.config.subagents if c.config.subagents is not none else "not configured" }} · client tools: {{ c.config.client_tools|join(", ") or "none" }}</li>
+    {% if c.config.hooks %}<li>Middleware hooks, in the order they run: {% for hook, classes in c.config.hooks.items() %}<code>{{ hook }}</code>: {{ classes|join(" → ") }}{{ "; " if not loop.last }}{% endfor %}</li>{% endif %}
+  </ul>
+  </div>
+  {% endfor %}
+  {% if agent.strips %}
+  <h3>Every turn at a glance</h3>
+  <figure>{{ agent.strips }}<figcaption>One row per turn, longest first; one chip per tool call in the colour of where it went, a gap between steps, a dark chip for an answer, a red outline and ✗ for an error.{% if agent.more_turns %} {{ agent.more_turns }} shorter turn{{ "s" if agent.more_turns != 1 }} not drawn.{% endif %}</figcaption></figure>
+  {% endif %}
+  {% for s in agent.sequences %}
+  <h3>{{ s.title }}</h3>
+  <p class="small">{{ s.trace }} · turn {{ s.turn }}: one row per tool call, a dashed arrow for what came back; repeated steps are folded into ×n.</p>
+  {{ s.note }}
+  <figure>{{ s.svg }}</figure>
+  {% endfor %}
+  {% if agent.unknowns %}
+  <h3>What the traces can't show about the agent</h3>
+  <ul>{% for u in agent.unknowns %}<li>{{ u }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
+
+<section id="practices">
+  <h2>Against best practice</h2>
+  {% if practices.scored %}
+  <p class="scope">Best practice as of {{ practices.version }}</p>
+  <p class="small">{{ practices.total }}, across {{ practices.rules }} rules. The engine measures what the traces hold and the review judges the rest. A rule the traces can't show is neither a gap nor met: it is listed at the end, with why. A rule from one platform's guidance carries that platform's name, such as <span class="tag">Claude API</span>, and applies only where the traces show it. Each row links the guidance it rests on.</p>
+  {% for s in practices.surfaces %}
+  <h3>{{ s.name }}</h3>
+  <p class="small">{{ s.counts }}.</p>
+  {% if s.rows %}
+  <div class="scroll"><table><thead><tr><th>Rule</th><th>What was seen</th><th>Note</th><th>Sources</th></tr></thead><tbody>
+  {% for r in s.rows %}<tr><td><span class="pill {{ r.status }}">{{ r.status }}</span> <strong>{{ r.title }}</strong>{% if r.scope %} <span class="tag">{{ r.scope }}</span>{% endif %} <span class="small">{{ r.id }}</span>{% if r.criterion %}<div class="small">{{ r.criterion }} ({{ r.threshold }})</div>{% endif %}</td><td>{% for g in r.seen %}<div>{{ g.labels|join(", ") }}: {{ g.summary }}</div>{% for t in g.traces %}{% if t.spans %}{{ spans(t.spans, t.more, t.label if g.labels|length > 1 else "") }}{% endif %}{% endfor %}{% endfor %}{% if r.run %}{{ spans(r.run) }}{% endif %}{% if not r.seen and not r.run %}–{% endif %}</td><td>{{ r.note }}</td><td>{% for publisher, title, url in r.sources %}<div><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ publisher }}, {{ title }}</a></div>{% endfor %}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% endfor %}
+  {% if practices.unseen %}
+  <h3>What the traces can't show</h3>
+  <ul>{% for u in practices.unseen %}<li><strong>{{ u.title }}</strong>{% if u.scope %} <span class="tag">{{ u.scope }}</span>{% endif %} <span class="small">{{ u.id }}</span>{% if u.reason %} — {{ u.reason }}{% endif %}{% if u.note %} — {{ u.note }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% else %}
+  <p>This review predates the best-practice checks.</p>
+  {% endif %}
+</section>
+
+<section id="time">
+  <h2>Where the time goes</h2>
+  <figure>{{ breakdown }}<figcaption>Each slice of wall time belongs to the deepest span covering it. Untraced is time inside a span that no child span explains.</figcaption></figure>
+  {% for t in timelines %}
+  <h3>{{ t.label }} · {{ "%.1f"|format(t.total) }} s</h3>
+  <figure>{{ t.svg }}</figure>
+  {% endfor %}
+</section>
+
+<section id="context">
+  <h2>What the model reads</h2>
+  {% if composition %}<figure>{{ composition }}<figcaption>Prompt tokens per model call, split by source: estimated with {{ tokenizer }} and scaled to each call's measured prompt tokens.</figcaption></figure>{% endif %}
+  {% for a in anatomy %}
+  <h3>{{ a.label }}</h3>
+  <p class="small">System prompt: {{ "{:,}".format(a.prompt.system_chars) }} characters (~{{ "{:,}".format(a.prompt.system_tokens) }} tokens) in {{ a.prompt.sections|length }} headed sections · {{ a.prompt.tool_count }} tool schemas ({{ "{:,}".format(a.prompt.tool_schema_chars) }} characters){% if a.prompt.servers %} from MCP servers {{ a.prompt.servers.keys()|join(", ") }}{% endif %}{% if a.prompt.memory_blocks %} · memory blocks: {% for b in a.prompt.memory_blocks %}&lt;{{ b.tag }}&gt; ({{ "{:,}".format(b.chars) }}){{ ", " if not loop.last }}{% endfor %}{% endif %}{% if a.prompt.repeated_lines %} · {{ a.prompt.repeated_lines|length }} repeated line{{ "s" if a.prompt.repeated_lines|length != 1 }}{% endif %}</p>
+  {% endfor %}
+</section>
+
+<section id="findings">
+  <h2>Findings</h2>
+  {% for group in groups %}
+  <h3>{{ group.icon }} {{ group.label }}</h3>
+  {% for f in group["items"] %}
+  <article class="finding {{ group.key }}" id="{{ f.id }}">
+    <div class="meta"><a class="anchor" href="#{{ f.id }}">{{ f.id }}</a><span class="sev">{{ group.icon }} {{ group.label }}</span><span class="pill">{{ f.dimension }}</span><span class="pill">{{ f.confidence }}</span></div>
+    <h4>{{ f.title }}</h4>
+    {{ f.detail }}
+    <ul class="evidence">
+    {% for ev in f.evidence %}<li>{% for k, v in ev.parts %}<span class="k">{{ k }}</span> <code>{{ v }}</code>{{ " · " if not loop.last }}{% endfor %}{% if ev.note %} — {{ ev.note }}{% endif %}</li>
+    {% endfor %}
+    </ul>
+    {{ cites(f.rules) }}
+  </article>
+  {% endfor %}
+  {% endfor %}
+</section>
+
+<section id="recommendations">
+  <h2>Recommendations</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>#</th><th>When</th><th>Recommendation</th><th>Effort</th><th>Addresses</th></tr></thead>
+    <tbody>
+    {% for r in recommendations %}<tr><td><a href="#{{ r.id }}">{{ r.id }}</a></td><td><span class="pill">{{ r.priority }}</span></td><td>{{ r.title }}</td><td>{{ r.effort }}</td><td>{% for a, _ in r.addresses %}<a href="#{{ a }}">{{ a }}</a>{{ ", " if not loop.last }}{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% for r in recommendations %}
+  <article class="rec" id="{{ r.id }}">
+    <div class="meta"><a class="anchor" href="#{{ r.id }}">{{ r.id }}</a><span class="pill">{{ r.priority }}</span><span class="pill">effort {{ r.effort }}</span>{% for a, title in r.addresses %}<a href="#{{ a }}" class="pill">{{ a }}</a>{% endfor %}</div>
+    <h4>{{ r.title }}</h4>
+    {% if r.steps %}<ol>{% for s in r.steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+    {% if r.expected %}<p><strong>Expected:</strong> {{ r.expected }}</p>{% endif %}
+    {% for s in r.stacks %}<div class="nvidia stack"><span class="title">NVIDIA stack: <a href="{{ s.doc }}" target="_blank" rel="noopener noreferrer">{{ s.name }}</a>{% if s.label %} <span class="tag">{{ s.label }}</span>{% endif %}</span> — {{ s.how }}</div>{% endfor %}
+    {% for n in r.nvidia %}<div class="nvidia"><span class="title">NVIDIA: {% if n.url %}<a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>{% else %}{{ n.title }}{% endif %}</span>{% if n.ref %} <span class="small">{{ n.ref }}</span>{% endif %}<br>{{ n.why }}</div>{% endfor %}
+    {{ cites(r.rules) }}
+  </article>
+  {% endfor %}
+</section>
+
+{% if revisions %}
+<section id="revisions">
+  <h2>Suggested revisions</h2>
+  <p class="small">Each fixes a finding in the harness's own text. The text now is read from the traces, masked as <code>show</code> prints it; a tool definition shows only its name, description and parameters; changed lines are marked.</p>
+  {% for v in revisions %}
+  <article class="revision" id="{{ v.id }}">
+    <div class="meta"><a class="anchor" href="#{{ v.id }}">{{ v.id }}</a><span class="pill">{{ v.kind }}</span><a href="#{{ v.finding }}" class="pill">fixes {{ v.finding }}</a></div>
+    {% if v.finding_title %}<h4>{{ v.finding_title }}</h4>{% endif %}
+    <p class="small">{% for k, value in v.place %}{% if k %}{{ k }} {% endif %}<code>{{ value }}</code>{{ " · " if not loop.last }}{% endfor %}</p>
+    {% if v.why %}<p>{{ v.why }}</p>{% endif %}
+    <div class="revise">
+      {% if v.now is not none %}<div class="now"><p class="k">Now</p><pre class="diff">{% for mark, line in v.now %}<span class="line {{ mark }}">{{ line or " " }}</span>{% endfor %}</pre></div>{% endif %}
+      <div class="new"><p class="k">{{ "Suggested structure" if v.outline else "Suggested" }}</p><pre class="diff">{% for mark, line in v.new %}<span class="line {{ mark }}">{{ line or " " }}</span>{% endfor %}</pre></div>
+    </div>
+    {{ cites(v.rules) }}
+  </article>
+  {% endfor %}
+</section>
+
+{% endif %}
+{% if stack_section %}
+<section id="nvidia-stack">
+  <h2>NVIDIA stack for this agent</h2>
+  {% if stack_section.rows %}
+  <p class="small">The NVIDIA products the recommendations above build on, and what each carries here. Each recommendation says how its product carries the fix. A label is NVIDIA's own maturity label for the product.</p>
+  <div class="scroll"><table><thead><tr><th>Stack</th><th>What it carries here</th><th>Expected effect</th><th>Documentation</th></tr></thead><tbody>
+  {% for s in stack_section.rows %}<tr><td><strong>{{ s.name }}</strong>{% if s.label %} <span class="tag">{{ s.label }}</span>{% endif %}{% if s.handoff %}<div class="small">{{ s.handoff }}</div>{% endif %}</td><td>{% for c in s.carries %}<div><a href="#{{ c.id }}">{{ c.id }}</a> {{ c.title }}{% if c.findings %} <span class="small">addresses {% for f in c.findings %}<a href="#{{ f }}">{{ f }}</a>{{ ", " if not loop.last }}{% endfor %}</span>{% endif %}</div>{% endfor %}</td><td>{% for c in s.carries %}<div>{% if s.carries|length > 1 %}<a href="#{{ c.id }}">{{ c.id }}</a>: {% endif %}{{ c.expected or "–" }}</div>{% endfor %}</td><td><a href="{{ s.doc }}" target="_blank" rel="noopener noreferrer">{{ s.doc_title }}</a></td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  {% if stack_section.none %}
+  <p><strong>No stack fit:</strong> {% for n in stack_section.none %}<a href="#{{ n.id }}">{{ n.id }}</a> — {{ n.why }}{{ "; " if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  <p class="small">NVIDIA stack catalog, reviewed {{ stack_section.reviewed }}</p>
+</section>
+
+{% endif %}
+<section id="questions">
+  <h2>Questions for the team</h2>
+  <ol>{% for q in questions %}<li>{{ q }}</li>{% endfor %}</ol>
+</section>
+
+<section id="appendix">
+  <h2>Appendix: the numbers</h2>
+  <h3>Model calls</h3>
+  <div class="scroll"><table><thead><tr><th>Trace</th><th class="num">#</th><th>Model</th><th class="num">Start s</th><th class="num">Dur s</th><th class="num">TTFT s</th><th class="num">Prompt</th><th class="num">Cached</th><th class="num">Out</th><th class="num">tok/s</th><th class="num">Temp</th><th class="num">Max</th><th>Called</th></tr></thead><tbody>
+  {% for row in tables.calls %}<tr>{% for cell in row %}<td{% if loop.index in (2, 4, 5, 6, 7, 8, 9, 10, 11, 12) %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  <h3>Time per trace (seconds)</h3>
+  <div class="scroll"><table><thead><tr><th>Trace</th><th class="num">Total</th>{% for h in time_heads %}<th class="num">{{ h }}</th>{% endfor %}</tr></thead><tbody>
+  {% for row in tables.time %}<tr>{% for cell in row %}<td{% if not loop.first %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  <h3>Prompt composition (tokens)</h3>
+  <div class="scroll"><table><thead><tr><th>Call</th>{% for h in part_heads %}<th class="num">{{ h }}</th>{% endfor %}<th class="num">Total</th><th class="num">Scale</th></tr></thead><tbody>
+  {% for row in tables.parts %}<tr>{% for cell in row %}<td{% if not loop.first %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% if tables.tools %}
+  <h3>Tool spans</h3>
+  <div class="scroll"><table><thead><tr><th>Trace</th><th>Tool</th><th class="num">Start s</th><th class="num">Dur s</th><th class="num">Output bytes</th><th>Status</th></tr></thead><tbody>
+  {% for row in tables.tools %}<tr>{% for cell in row %}<td{% if loop.index in (3, 4, 5) %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody></table></div>
+  {% endif %}
+  <h3>Flags the script raised</h3>
+  <div class="scroll"><table><thead><tr><th>Trace</th><th>Severity</th><th>Flag</th><th>What it measured</th></tr></thead><tbody>
+  {% for row in tables.flags %}<tr><td>{{ row[0] }}</td><td>{{ row[1] }}</td><td class="nowrap"><code>{{ row[2] }}</code></td><td>{{ row[3] }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  <h3>Method and limits</h3>
+  <ul>
+    <li>Numbers come from the traces through a script, not from reading them: timings from span start and end times, tokens and cache from each model call's recorded usage.</li>
+    <li>Time is split by giving each slice of wall time to the deepest span that covers it, so parallel work is counted once. Untraced time is time inside a span that none of its children explains (0.1 s or more).</li>
+    <li>Prompt composition is estimated with the {{ tokenizer }} tokenizer, then scaled to each call's measured prompt tokens (scale factors {{ scale_range }}): the split is an estimate; the totals are measured. A scale far from 1 (marked ⚠) means the logged messages don't explain the measured prompt, so that call's split is unreliable: its parts are marked ~, and none is shown as a measure. A call that measured no prompt tokens is not scaled (⚠), and its total is an estimate too (~).</li>
+    <li>Traces show what was logged. Work that logs nothing, the user's network and the model provider's queue are not in them, and a few traces are examples, not a distribution.</li>
+    <li>E-mail addresses, phone numbers, long numbers and credentials are masked by the script; names are kept out by the reviewer.</li>
+  </ul>
+</section>
+<footer>Made with the sai-trace-review skill from {{ scope.files }}.</footer>
+</main>
+</body>
+</html>

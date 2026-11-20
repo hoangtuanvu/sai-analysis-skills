@@ -1,0 +1,3 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 0 of 12 stacks fit "zzzz"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+no stack fits "zzzz": try other words, or a problem: latency-ttft, latency-decode, prefix-cache, system-prompt, context-growth, tool-calling, structured-output, retrieval, safety, observability, cost-throughput, routing, deployment, speech, vision-video, documents

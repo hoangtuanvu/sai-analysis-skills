@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "runId": "review",
+ "items": [
+  {
+   "id": "S1",
+   "kind": "action",
+   "text": "Share R1 with their team.",
+   "reason": "It fixes the biggest cost.",
+   "addresses": [
+    "R1"
+   ],
+   "owner": "Vu",
+   "due": "2026-11-06"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+NVIDIA stack catalog 2026-01-05 (sources reviewed 2026-01-06): 1 of 12 stacks fit "reliability"
+A signal is our own heuristic over the digest, not NVIDIA's words: judge it against the trace's own numbers. Maturity is NVIDIA's own label; unlabeled means none was found.
+epsilon-parse | ga | application | Epsilon Parse
+    what: Reads tool calls out of a message.
+    doc: https://docs.nvidia.com/epsilon-parse/overview
+    fit: Tool-calling reliability (tool-calling)
+        signal: `tool-errors` show malformed arguments.
+        how: Returns each call as structured data.
+    not for: Hosted APIs that return calls already parsed.
+    source: NVIDIA, Epsilon Parse overview, https://docs.nvidia.com/epsilon-parse/overview

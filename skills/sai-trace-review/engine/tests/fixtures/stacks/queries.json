@@ -1,0 +1,14 @@
+{
+  "all": {"words": [], "stacks": ["alpha-serve", "alpha-router", "beta-retrieve", "beta-index", "beta-rerank", "delta-check", "delta-rails", "epsilon-eval", "epsilon-parse", "zeta-speech", "gamma-tune", "gamma-adapters"]},
+  "guardrails": {"words": ["guardrails"], "stacks": ["delta-check", "delta-rails"]},
+  "quality": {"words": ["quality"], "stacks": ["beta-retrieve", "beta-index", "beta-rerank", "epsilon-eval", "gamma-adapters"]},
+  "latency": {"words": ["latency"], "stacks": ["alpha-serve", "beta-index", "beta-rerank"]},
+  "retrieval-latency": {"words": ["retrieval", "latency"], "stacks": ["beta-index", "beta-rerank"]},
+  "voice-agent": {"words": ["voice", "agent"], "stacks": ["zeta-speech"]},
+  "reliability": {"words": ["reliability"], "stacks": ["epsilon-parse"]},
+  "kubernetes": {"words": ["kubernetes"], "stacks": ["alpha-serve"]},
+  "tool-calling": {"words": ["tool", "calling"], "stacks": ["epsilon-parse"]},
+  "prefix-cache": {"words": ["prefix", "cache"], "stacks": ["alpha-router"]},
+  "old": {"words": ["old"], "stacks": ["alpha-router"]},
+  "nothing": {"words": ["zzzz"], "stacks": []}
+}
