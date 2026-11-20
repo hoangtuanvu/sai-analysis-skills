@@ -91,4 +91,8 @@ and adding a skill.
 - The engine's tests pass: `cd skills/sai-trace-review/engine && uv run pytest -q`.
 - Verified with fresh agents on synthetic traces: each followed the skill to a report that passes `check` with no
   errors, without opening a raw trace file.
-- Licence: to be added.
+
+## License
+
+Apache License 2.0: see [LICENSE](LICENSE). [NOTICE](NOTICE) holds the copyright, and the attribution of the
+documentation the best-practice rulebook quotes.

@@ -1,0 +1,16 @@
+sai-analysis-skills
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License"); see LICENSE.
+
+Quoted material
+
+skills/sai-trace-review/engine/sai_trace/practices.yaml quotes short passages (25 words or fewer each) from public
+documentation by Anthropic, OpenAI, Google, the Model Context Protocol project, Manus and the Agent Skills
+specification, each with its publisher, title and URL. Those passages remain their publishers'; they are quoted to
+cite the practice each supports.
+
+Dependencies
+
+The engine's dependencies (Jinja2, MarkupSafe and PyYAML, and pytest with its own dependencies for the tests) are
+installed from PyPI under their own licenses. None is distributed in this repository.

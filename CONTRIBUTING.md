@@ -72,3 +72,9 @@ A skill is tested like code, with a fresh agent as the test:
 ## Merge requests
 
 One change per merge request, with the test output. Never include trace content, review output or credentials.
+
+## License of contributions
+
+Contributions are licensed under the Apache License 2.0, as the repository is ([LICENSE](LICENSE)). Sign off each
+commit (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/): that you
+wrote the change, or have the right to submit it under this license.

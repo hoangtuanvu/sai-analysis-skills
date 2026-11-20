@@ -2,6 +2,7 @@
 name = "sai-trace"
 version = "0.1.0"
 description = "Digest, check and report on an AI agent's trace exports (Langfuse): the engine of the sai-trace-review skill"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "jinja2>=3.1",
