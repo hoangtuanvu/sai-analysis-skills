@@ -89,7 +89,10 @@ def test_no_internal_name_in_the_skill_or_its_example():
 
 
 def test_consent_section():
-    assert "Continue only" in section(TEXT, "## 0. Say it once")
+    """The engine sends nothing anywhere, but what it prints reaches the agent's model: consent says so."""
+    consent = " ".join(section(TEXT, "## 0. Say it once").split())
+    assert "Continue only" in consent
+    assert "nothing leaves" not in consent and "the model" in consent
 
 
 def test_reference_examples_pass(tmp_path):

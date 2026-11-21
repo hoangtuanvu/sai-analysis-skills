@@ -61,8 +61,8 @@ Exit codes: 0 done, 1 check found errors, 2 refused (stderr says what to do inst
 ## 0. Say it once
 
 Before you read any source, tell the user once: "The sources hold your users' questions and your experts' answers. I
-read them only masked, through the engine, and nothing leaves this machine. Shall I go on?" Continue only on a yes; a
-request to prepare the set from these files counts as one.
+read them only masked, through the engine. The engine sends nothing anywhere, but what it shows me, masked, goes to the
+model I run on. Shall I go on?" Continue only on a yes; a request to prepare the set from these files counts as one.
 
 ## 1. Scope
 
