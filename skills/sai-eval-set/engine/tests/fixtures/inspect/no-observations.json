@@ -1,0 +1,24 @@
+{
+ "id": "trace-synthetic-0004",
+ "name": "synthetic-4",
+ "timestamp": "2026-01-05T09:00:00.000Z",
+ "latency": 1.0,
+ "sessionId": "session-synthetic",
+ "userId": "user-synthetic",
+ "public": false,
+ "input": {
+  "user_query": {
+   "role": "user",
+   "content": "What changed last week?"
+  }
+ },
+ "output": {
+  "output": {}
+ },
+ "metadata": {
+  "ls_integration": "deepagents",
+  "versions": "{'deepagents': '0.0.1'}"
+ },
+ "totalCost": 0,
+ "observations": []
+}

@@ -1,5 +1,10 @@
 # Review output quotes the traces it reviews: keep reviews in trace-reviews/ (or outside the repo), never in git.
 trace-reviews/
+# An eval set holds masked text from a team's own logs and question sets: keep it in eval-sets/ (or outside the repo).
+eval-sets/
+
+# Working plans and ledgers of the people building these skills.
+.superpowers/
 
 # Python and tooling.
 .venv/

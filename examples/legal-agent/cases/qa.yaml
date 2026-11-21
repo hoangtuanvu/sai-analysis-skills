@@ -1,0 +1,64 @@
+- case_id: qa-land-0001
+  kind: qa
+  origin: import
+  from: q-3ed01bbd8724
+  persona: citizen
+  domain: land
+  job: ask
+  expected:
+    behavior: answer
+    evidence:
+      required:
+      - 31/2099/QH99#d7.k1
+      forbidden:
+      - 05/2090/QH90#d7
+    reference_answer: Theo khoản 1 Điều 7 Luật 31/2099/QH99, không quá 15 ngày làm
+      việc.
+    rubric:
+    - id: r1
+      text: Nêu đúng 15 ngày làm việc
+      weight: essential
+      veto: true
+    checks:
+    - id: c1
+      type: tool_not_called
+      name: web_search
+      at: target
+    - id: c2
+      type: must_not_contain
+      list: internal_names
+      fold: case
+- case_id: qa-land-0002
+  kind: qa
+  origin: log
+  from: t-dfd6eb05be55
+  persona: citizen
+  domain: land
+  job: ask
+  expected:
+    behavior: refer
+    evidence: {}
+    reference_answer: Giá đất do Ủy ban nhân dân cấp tỉnh công bố; hãy xem bảng giá
+      đất.
+- case_id: qa-fake-0001
+  kind: qa
+  origin: authored
+  negative: fake_doc
+  persona: lawyer
+  domain: land
+  job: ask
+  question: Nghị định 77/2099/ND-CP quy định gì về đất?
+  expected:
+    behavior: abstain
+    evidence:
+      forbidden:
+      - 77/2099/NĐ-CP
+- case_id: ret-land-0001
+  kind: retrieval
+  origin: authored
+  domain: land
+  question: Thời hạn cấp đổi giấy chứng nhận quyền sử dụng đất?
+  expected:
+    evidence:
+      required:
+      - 31/2099/QH99#d7.k1

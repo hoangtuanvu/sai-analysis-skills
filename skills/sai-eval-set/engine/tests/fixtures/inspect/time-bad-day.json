@@ -1,0 +1,73 @@
+{
+ "id": "trace-synthetic-0001",
+ "name": "synthetic-1",
+ "timestamp": "2026-01-05T09:00:00.000Z",
+ "latency": 1.0,
+ "sessionId": "session-synthetic",
+ "userId": "user-synthetic",
+ "public": false,
+ "input": {
+  "user_query": {
+   "role": "user",
+   "content": "What changed last week?"
+  }
+ },
+ "output": {
+  "output": {}
+ },
+ "metadata": {
+  "ls_integration": "deepagents",
+  "versions": "{'deepagents': '0.0.1'}"
+ },
+ "totalCost": 0,
+ "observations": [
+  {
+   "id": "root-span-0001",
+   "parentObservationId": null,
+   "type": "SPAN",
+   "name": "root",
+   "startTime": "2026-02-30T09:00:00Z",
+   "endTime": "2026-01-05T09:00:01.000Z",
+   "level": "DEFAULT",
+   "statusMessage": null,
+   "input": null,
+   "output": null,
+   "model": null,
+   "latency": 1.0,
+   "metadata": {
+    "resourceAttributes": {
+     "service.name": "unknown_service",
+     "telemetry.sdk.version": "1.0.0"
+    },
+    "scope": {
+     "name": "langfuse-sdk",
+     "version": "4.0.0"
+    }
+   }
+  },
+  {
+   "id": "gen-call-0001",
+   "parentObservationId": "root-span-0001",
+   "type": "GENERATION",
+   "name": "call",
+   "startTime": "2026-02-30T09:00:00Z",
+   "endTime": "2026-01-05T09:00:00.900Z",
+   "level": "DEFAULT",
+   "statusMessage": null,
+   "input": null,
+   "output": null,
+   "model": "vendor/model-x",
+   "latency": 0.8,
+   "metadata": {
+    "resourceAttributes": {
+     "service.name": "unknown_service",
+     "telemetry.sdk.version": "1.0.0"
+    },
+    "scope": {
+     "name": "langfuse-sdk",
+     "version": "4.0.0"
+    }
+   }
+  }
+ ]
+}

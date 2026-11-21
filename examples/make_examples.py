@@ -9,8 +9,12 @@ placeholders that exercise the engine's privacy checks. Run from the repo root:
 - cafe-guide-clean.json: the same assistant on a turn that raises none;
 - memo-agent.json: two turns of a drafting agent (MCP servers, skills, a shell and a sandbox), one export holding both
   traces, labelled memo-agent#1 and memo-agent#2.
+
+It also writes examples/legal-agent/, the sai-eval-set example: a made-up legal assistant's traces, a question set,
+a status table, and the plan and cases an agent would write (its README walks through them).
 """
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,6 +49,13 @@ def main() -> None:
         path = OUT / f"{name}.json"
         path.write_text(json.dumps(export, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         print(path)
+    # legal-agent/: the sai-eval-set example, made by that engine's own test helpers in an interpreter of its own (both
+    # engines name their test package `tests`).
+    engine = Path(__file__).resolve().parents[1] / "skills" / "sai-eval-set" / "engine"
+    legal = Path(__file__).resolve().parent / "legal-agent"
+    subprocess.run(["uv", "run", "--frozen", "--project", str(engine), "python", "-m", "tests.examples", str(legal)],
+                   cwd=engine, check=True)
+    print(legal)
 
 
 if __name__ == "__main__":

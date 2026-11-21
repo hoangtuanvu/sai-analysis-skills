@@ -1,0 +1,73 @@
+plan: 1
+purpose: Gate releases of a legal assistant on grounded answers and retrieval.
+as_of: '2099-06-01'
+as_of_mode: now
+agent:
+  tools:
+  - mcp__law__search
+  - mcp__law__get_provision
+  - web_search
+  - draft_document
+  skills:
+  - legal-research
+  web_tools:
+  - web_search
+  drafting_tools:
+  - draft_document
+users:
+  personas:
+  - citizen
+  - lawyer
+  jobs:
+  - ask
+  - draft
+  domains:
+  - land
+  - traffic
+kinds:
+- qa
+- retrieval
+slices:
+  reported:
+  - unaccented
+  tracked:
+  - colloquial
+targets:
+- id: qa-test
+  kind: qa
+  split: test
+  min: 62
+  target: 100
+- id: ret-test
+  kind: retrieval
+  split: test
+  min: 62
+  target: 80
+sources:
+- id: S1
+  use: questions
+splits:
+  dev: 0.5
+  test: 0.35
+  holdout: 0.15
+labelling:
+  labellers:
+  - id: L1
+    role: expert
+  - id: L2
+    role: expert
+  - id: L3
+    role: adjudicator
+  roster: kept by the legal team lead
+evidence:
+  tools:
+  - mcp__law__search
+  id_pattern: '[^\s:#]+#[^\s:@]+@\d{4}-\d{2}-\d{2}'
+owners:
+  plan: eval lead
+  labels: legal team lead
+uses:
+  intended:
+  - release gating
+  not_for:
+  - training

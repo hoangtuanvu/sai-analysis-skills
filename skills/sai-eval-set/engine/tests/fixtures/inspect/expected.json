@@ -1,0 +1,78 @@
+{
+ "single.json": {
+  "ok": true,
+  "traces": 1
+ },
+ "list.json": {
+  "ok": true,
+  "traces": 2
+ },
+ "data-12.json": {
+  "ok": true,
+  "traces": 12
+ },
+ "no-observations.json": {
+  "ok": false,
+  "error": "a trace without observations"
+ },
+ "ids-not-objects.json": {
+  "ok": false,
+  "error": "the observations are ids, not objects"
+ },
+ "no-starttime.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "empty-data.json": {
+  "ok": false,
+  "error": "no traces with observations"
+ },
+ "not-json.json": {
+  "ok": false,
+  "error": "not readable JSON"
+ },
+ "time-space.json": {
+  "ok": true,
+  "traces": 1
+ },
+ "time-date-only.json": {
+  "ok": true,
+  "traces": 1
+ },
+ "bom.json": {
+  "ok": true,
+  "traces": 1
+ },
+ "time-date-zone.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "time-hour-only.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "time-week.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "time-compact.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "time-bad-day.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "time-bad-hour.json": {
+  "ok": false,
+  "error": "no observation has a startTime"
+ },
+ "nan.json": {
+  "ok": false,
+  "error": "not readable JSON"
+ },
+ "bad-utf8.json": {
+  "ok": false,
+  "error": "not readable JSON"
+ }
+}

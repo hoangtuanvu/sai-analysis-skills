@@ -1,0 +1,987 @@
+[
+ {
+  "id": "session-a-1",
+  "name": "synthetic-plan",
+  "timestamp": "2026-01-05T09:00:00.000Z",
+  "latency": 30.0,
+  "sessionId": "session-a",
+  "userId": "user-planted-0001",
+  "public": false,
+  "input": {
+   "user_query": {
+    "role": "user",
+    "content": "Chào bạn, tôi muốn hỏi về đất đai."
+   }
+  },
+  "output": {
+   "output": {}
+  },
+  "metadata": {
+   "ls_integration": "deepagents",
+   "versions": "{'deepagents': '0.0.1'}"
+  },
+  "totalCost": 0,
+  "observations": [
+   {
+    "id": "root-0001",
+    "parentObservationId": null,
+    "type": "SPAN",
+    "name": "legal-agent",
+    "startTime": "2026-01-05T09:00:00.000Z",
+    "endTime": "2026-01-05T09:00:30.000Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": null,
+    "output": null,
+    "model": null,
+    "latency": 30.0,
+    "metadata": {
+     "resourceAttributes": {
+      "service.name": "unknown_service",
+      "telemetry.sdk.version": "1.0.0"
+     },
+     "scope": {
+      "name": "langfuse-sdk",
+      "version": "4.0.0"
+     }
+    }
+   },
+   {
+    "id": "gen-final",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:00.100Z",
+    "endTime": "2026-01-05T09:00:01.100Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Chào bạn, tôi muốn hỏi về đất đai."
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "Bạn cứ hỏi."
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "stop"
+    },
+    "timeToFirstToken": 0.3,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 5000,
+    "completionTokens": 50,
+    "totalTokens": 5050,
+    "usageDetails": {
+     "input": 5000,
+     "input_cache_read": 0,
+     "output": 50,
+     "total": 5050
+    }
+   }
+  ]
+ },
+ {
+  "id": "session-a-2",
+  "name": "synthetic-plan",
+  "timestamp": "2026-01-05T09:00:00.000Z",
+  "latency": 30.0,
+  "sessionId": "session-a",
+  "userId": "user-planted-0001",
+  "public": false,
+  "input": {
+   "user_query": {
+    "role": "user",
+    "content": "Sổ đỏ nhà tôi bị rách."
+   }
+  },
+  "output": {
+   "output": {}
+  },
+  "metadata": {
+   "ls_integration": "deepagents",
+   "versions": "{'deepagents': '0.0.1'}"
+  },
+  "totalCost": 0,
+  "observations": [
+   {
+    "id": "root-0001",
+    "parentObservationId": null,
+    "type": "SPAN",
+    "name": "legal-agent",
+    "startTime": "2026-01-05T09:00:00.000Z",
+    "endTime": "2026-01-05T09:00:30.000Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": null,
+    "output": null,
+    "model": null,
+    "latency": 30.0,
+    "metadata": {
+     "resourceAttributes": {
+      "service.name": "unknown_service",
+      "telemetry.sdk.version": "1.0.0"
+     },
+     "scope": {
+      "name": "langfuse-sdk",
+      "version": "4.0.0"
+     }
+    }
+   },
+   {
+    "id": "gen-final",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:00.100Z",
+    "endTime": "2026-01-05T09:00:01.100Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:01] Chào bạn, tôi muốn hỏi về đất đai."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn cứ hỏi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Sổ đỏ nhà tôi bị rách."
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "Bạn có thể đề nghị cấp đổi."
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "stop"
+    },
+    "timeToFirstToken": 0.3,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 5000,
+    "completionTokens": 50,
+    "totalTokens": 5050,
+    "usageDetails": {
+     "input": 5000,
+     "input_cache_read": 0,
+     "output": 50,
+     "total": 5050
+    }
+   }
+  ]
+ },
+ {
+  "id": "session-a-3",
+  "name": "synthetic-plan",
+  "timestamp": "2026-01-05T09:00:00.000Z",
+  "latency": 30.0,
+  "sessionId": "session-a",
+  "userId": "user-planted-0001",
+  "public": false,
+  "input": {
+   "user_query": {
+    "role": "user",
+    "content": "Tôi là Nguyễn Văn Thử, gọi tôi ở 0912345678."
+   }
+  },
+  "output": {
+   "output": {}
+  },
+  "metadata": {
+   "ls_integration": "deepagents",
+   "versions": "{'deepagents': '0.0.1'}"
+  },
+  "totalCost": 0,
+  "observations": [
+   {
+    "id": "root-0001",
+    "parentObservationId": null,
+    "type": "SPAN",
+    "name": "legal-agent",
+    "startTime": "2026-01-05T09:00:00.000Z",
+    "endTime": "2026-01-05T09:00:30.000Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": null,
+    "output": null,
+    "model": null,
+    "latency": 30.0,
+    "metadata": {
+     "resourceAttributes": {
+      "service.name": "unknown_service",
+      "telemetry.sdk.version": "1.0.0"
+     },
+     "scope": {
+      "name": "langfuse-sdk",
+      "version": "4.0.0"
+     }
+    }
+   },
+   {
+    "id": "gen-final",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:00.100Z",
+    "endTime": "2026-01-05T09:00:01.100Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:01] Chào bạn, tôi muốn hỏi về đất đai."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn cứ hỏi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:02] Sổ đỏ nhà tôi bị rách."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn có thể đề nghị cấp đổi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Tôi là Nguyễn Văn Thử, gọi tôi ở 0912345678."
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "Cảm ơn bạn."
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "stop"
+    },
+    "timeToFirstToken": 0.3,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 5000,
+    "completionTokens": 50,
+    "totalTokens": 5050,
+    "usageDetails": {
+     "input": 5000,
+     "input_cache_read": 0,
+     "output": 50,
+     "total": 5050
+    }
+   }
+  ]
+ },
+ {
+  "id": "session-a-4",
+  "name": "synthetic-plan",
+  "timestamp": "2026-01-05T09:00:00.000Z",
+  "latency": 30.0,
+  "sessionId": "session-a",
+  "userId": "user-planted-0001",
+  "public": false,
+  "input": {
+   "user_query": {
+    "role": "user",
+    "content": "Cấp đổi sổ đỏ mất bao lâu?"
+   }
+  },
+  "output": {
+   "output": {}
+  },
+  "metadata": {
+   "ls_integration": "deepagents",
+   "versions": "{'deepagents': '0.0.1'}"
+  },
+  "totalCost": 0,
+  "observations": [
+   {
+    "id": "root-0001",
+    "parentObservationId": null,
+    "type": "SPAN",
+    "name": "legal-agent",
+    "startTime": "2026-01-05T09:00:00.000Z",
+    "endTime": "2026-01-05T09:00:30.000Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": null,
+    "output": null,
+    "model": null,
+    "latency": 30.0,
+    "metadata": {
+     "resourceAttributes": {
+      "service.name": "unknown_service",
+      "telemetry.sdk.version": "1.0.0"
+     },
+     "scope": {
+      "name": "langfuse-sdk",
+      "version": "4.0.0"
+     }
+    }
+   },
+   {
+    "id": "gen-0001",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:00.100Z",
+    "endTime": "2026-01-05T09:00:01.100Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:01] Chào bạn, tôi muốn hỏi về đất đai."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn cứ hỏi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:02] Sổ đỏ nhà tôi bị rách."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn có thể đề nghị cấp đổi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:03] Tôi là Nguyễn Văn Thử, gọi tôi ở 0912345678."
+      },
+      {
+       "role": "assistant",
+       "content": "Cảm ơn bạn."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Cấp đổi sổ đỏ mất bao lâu?"
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "c1",
+       "type": "function",
+       "function": {
+        "name": "mcp__law__search",
+        "arguments": "{\"q\": \"c\\u1ea5p \\u0111\\u1ed5i\"}"
+       }
+      }
+     ]
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "tool_calls"
+    },
+    "timeToFirstToken": 0.2,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 1000,
+    "completionTokens": 20,
+    "totalTokens": 1020,
+    "usageDetails": {
+     "input": 1000,
+     "input_cache_read": 0,
+     "output": 20,
+     "total": 1020
+    }
+   },
+   {
+    "id": "gen-final",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:01.200Z",
+    "endTime": "2026-01-05T09:00:02.200Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:01] Chào bạn, tôi muốn hỏi về đất đai."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn cứ hỏi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:02] Sổ đỏ nhà tôi bị rách."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn có thể đề nghị cấp đổi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:03] Tôi là Nguyễn Văn Thử, gọi tôi ở 0912345678."
+      },
+      {
+       "role": "assistant",
+       "content": "Cảm ơn bạn."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Cấp đổi sổ đỏ mất bao lâu?"
+      },
+      {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "c1",
+         "type": "function",
+         "function": {
+          "name": "mcp__law__search",
+          "arguments": "{\"q\": \"c\\u1ea5p \\u0111\\u1ed5i\"}"
+         }
+        }
+       ]
+      },
+      {
+       "role": "tool",
+       "tool_call_id": "c1",
+       "content": "31/2099/QH99#d7.k1@2099-01-01: Thời hạn cấp đổi là 15 ngày làm việc.\n05/2090/QH90#d7@2090-07-01: (hết hiệu lực)"
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "Theo khoản 1 Điều 7 Luật 31/2099/QH99, không quá 15 ngày làm việc."
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "stop"
+    },
+    "timeToFirstToken": 0.3,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 5000,
+    "completionTokens": 50,
+    "totalTokens": 5050,
+    "usageDetails": {
+     "input": 5000,
+     "input_cache_read": 0,
+     "output": 50,
+     "total": 5050
+    }
+   }
+  ]
+ },
+ {
+  "id": "session-a-5",
+  "name": "synthetic-plan",
+  "timestamp": "2026-01-05T09:00:00.000Z",
+  "latency": 30.0,
+  "sessionId": "session-a",
+  "userId": "user-planted-0001",
+  "public": false,
+  "input": {
+   "user_query": {
+    "role": "user",
+    "content": "Cần mang giấy tờ gì?"
+   }
+  },
+  "output": {
+   "output": {}
+  },
+  "metadata": {
+   "ls_integration": "deepagents",
+   "versions": "{'deepagents': '0.0.1'}"
+  },
+  "totalCost": 0,
+  "observations": [
+   {
+    "id": "root-0001",
+    "parentObservationId": null,
+    "type": "SPAN",
+    "name": "legal-agent",
+    "startTime": "2026-01-05T09:00:00.000Z",
+    "endTime": "2026-01-05T09:00:30.000Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": null,
+    "output": null,
+    "model": null,
+    "latency": 30.0,
+    "metadata": {
+     "resourceAttributes": {
+      "service.name": "unknown_service",
+      "telemetry.sdk.version": "1.0.0"
+     },
+     "scope": {
+      "name": "langfuse-sdk",
+      "version": "4.0.0"
+     }
+    }
+   },
+   {
+    "id": "gen-0001",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:00.100Z",
+    "endTime": "2026-01-05T09:00:01.100Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:01] Chào bạn, tôi muốn hỏi về đất đai."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn cứ hỏi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:02] Sổ đỏ nhà tôi bị rách."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn có thể đề nghị cấp đổi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:03] Tôi là Nguyễn Văn Thử, gọi tôi ở 0912345678."
+      },
+      {
+       "role": "assistant",
+       "content": "Cảm ơn bạn."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:04] Cấp đổi sổ đỏ mất bao lâu?"
+      },
+      {
+       "role": "assistant",
+       "content": "Theo khoản 1 Điều 7 Luật 31/2099/QH99, không quá 15 ngày làm việc."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Cần mang giấy tờ gì?"
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "id": "c1",
+       "type": "function",
+       "function": {
+        "name": "mcp__law__search",
+        "arguments": "{\"q\": \"c\\u1ea5p \\u0111\\u1ed5i\"}"
+       }
+      }
+     ]
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "tool_calls"
+    },
+    "timeToFirstToken": 0.2,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 1000,
+    "completionTokens": 20,
+    "totalTokens": 1020,
+    "usageDetails": {
+     "input": 1000,
+     "input_cache_read": 0,
+     "output": 20,
+     "total": 1020
+    }
+   },
+   {
+    "id": "gen-final",
+    "parentObservationId": "root-0001",
+    "type": "GENERATION",
+    "name": "chat",
+    "startTime": "2026-01-05T09:00:01.200Z",
+    "endTime": "2026-01-05T09:00:02.200Z",
+    "level": "DEFAULT",
+    "statusMessage": null,
+    "input": {
+     "tools": [
+      {
+       "type": "function",
+       "function": {
+        "name": "search",
+        "description": "Search the café guide.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "q": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      },
+      {
+       "type": "function",
+       "function": {
+        "name": "fetch",
+        "description": "Fetch one guide page.",
+        "parameters": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         }
+        }
+       }
+      }
+     ],
+     "messages": [
+      {
+       "role": "system",
+       "content": "Bạn là trợ lý pháp lý."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:01] Chào bạn, tôi muốn hỏi về đất đai."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn cứ hỏi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:02] Sổ đỏ nhà tôi bị rách."
+      },
+      {
+       "role": "assistant",
+       "content": "Bạn có thể đề nghị cấp đổi."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:03] Tôi là Nguyễn Văn Thử, gọi tôi ở 0912345678."
+      },
+      {
+       "role": "assistant",
+       "content": "Cảm ơn bạn."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 09:04] Cấp đổi sổ đỏ mất bao lâu?"
+      },
+      {
+       "role": "assistant",
+       "content": "Theo khoản 1 Điều 7 Luật 31/2099/QH99, không quá 15 ngày làm việc."
+      },
+      {
+       "role": "user",
+       "content": "[Mon 2099-06-01 10:00] Cần mang giấy tờ gì?"
+      },
+      {
+       "role": "assistant",
+       "content": "",
+       "tool_calls": [
+        {
+         "id": "c1",
+         "type": "function",
+         "function": {
+          "name": "mcp__law__search",
+          "arguments": "{\"q\": \"c\\u1ea5p \\u0111\\u1ed5i\"}"
+         }
+        }
+       ]
+      },
+      {
+       "role": "tool",
+       "tool_call_id": "c1",
+       "content": "31/2099/QH99#d7.k1@2099-01-01: Thời hạn cấp đổi là 15 ngày làm việc.\n05/2090/QH90#d7@2090-07-01: (hết hiệu lực)"
+      }
+     ]
+    },
+    "output": {
+     "role": "assistant",
+     "content": "Đơn và sổ cũ."
+    },
+    "model": "vendor/model-x",
+    "latency": 1.0,
+    "metadata": {
+     "finish_reason": "stop"
+    },
+    "timeToFirstToken": 0.3,
+    "modelParameters": {
+     "temperature": 1,
+     "max_tokens": "Infinity",
+     "top_p": 1
+    },
+    "promptTokens": 5000,
+    "completionTokens": 50,
+    "totalTokens": 5050,
+    "usageDetails": {
+     "input": 5000,
+     "input_cache_read": 0,
+     "output": 50,
+     "total": 5050
+    }
+   }
+  ]
+ }
+]
