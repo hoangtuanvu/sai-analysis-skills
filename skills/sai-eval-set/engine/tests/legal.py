@@ -19,6 +19,14 @@ DRAFT = "draft_document"
 SEARCH_RESULT = ("31/2099/QH99#d7.k1@2099-01-01: Thời hạn cấp đổi là 15 ngày làm việc.\n"
                  "05/2090/QH90#d7@2090-07-01: (hết hiệu lực)")
 ID_PATTERN = r"[^\s:#]+#[^\s:@]+@\d{4}-\d{2}-\d{2}"
+# What a harness puts before the user's stamped words: the documents the user selected in a project, or attached.
+CONTEXT_BLOCK = ('<context>\nproject_id: 0123456789abcdef01234567\nselected_documents:\n'
+                 '  - name: "Kết luận 01-KL 2099.pdf"\n    source_original_file: "/projects/0123/ket-luan.pdf"\n'
+                 '    source_markdown_file: "/projects/0123/ket-luan.md"\n'
+                 'Ghi chú: file markdown chỉ được dùng để lấy nội dung.\n</context>\n\n')
+ATTACHED_BLOCK = ('[media attached: 1 files]\n[media attached 1/1]\nfile_name: bao-cao-2099.docx\n'
+                  'upload_original_file: /projects/chat/sessions/0123/bao-cao.docx\n'
+                  'upload_markdown_file: /projects/chat/sessions/0123/bao-cao.md\n')
 
 
 def leaked(text: str) -> list[str]:

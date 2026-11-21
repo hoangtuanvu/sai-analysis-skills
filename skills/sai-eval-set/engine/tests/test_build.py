@@ -15,7 +15,7 @@ from sai_evalset.refusals import Refusal
 from sai_evalset.sample import sample
 from sai_evalset.workspace import Workspace
 
-from tests.legal import PLANTED, legal_trace
+from tests.legal import ATTACHED_BLOCK, CONTEXT_BLOCK, PLANTED, legal_trace
 from tests.plans import plan_data
 
 ROWS = [("Thời hạn cấp đổi sổ đỏ?", "Theo Điều 7 Luật 31/2099/QH99, 15 ngày.", "đất đai"),
@@ -97,6 +97,21 @@ def test_sample_refusals(ws):
     with pytest.raises(Refusal) as caught:
         sample(ws, cell="qa-test", n=1)
     assert caught.value.key == "sampled-exists"
+
+
+def test_sample_leaves_out_turns_that_rest_on_documents(ws, tmp_path):
+    """A question about documents the user selected or attached ("summarise this") is no case without them."""
+    def left() -> int:
+        with pytest.raises(Refusal) as caught:
+            sample(Workspace.open(ws.root), cell="qa-test", n=1000)
+        return int(re.search(r"only (\d+) unused", str(caught.value)).group(1))
+    before = left()
+    traces = [legal_trace(trace_id=f"doc-{n}", session=f"session-doc-{n}", stamp=False, answer="Đây.",
+                          user=f"{block}[Fri 2099-06-05 22:55 GMT+7] Tóm tắt văn bản số {n}.")
+              for n, block in enumerate((CONTEXT_BLOCK, ATTACHED_BLOCK))]
+    (tmp_path / "docs.json").write_text(json.dumps(traces, ensure_ascii=False), encoding="utf-8")
+    mine(Workspace.open(ws.root), [tmp_path / "docs.json"])
+    assert left() == before
 
 
 def test_small_pool_refusal_says_how_to_draw_what_fits(ws):

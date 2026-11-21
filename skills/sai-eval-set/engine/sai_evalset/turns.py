@@ -51,6 +51,30 @@ def _unstamp(text: str) -> str:
     return STAMP.sub("", text, count=1).strip() if STAMP.match(text) else text
 
 
+# What a harness writes before the user's stamped words: the documents the user selected in a project, and the files the
+# user attached. The words are the question; the block is kept apart, as a case would need those documents.
+HARNESS_BLOCKS = (
+    ("context", re.compile(r"\s*<context>.*?</context>", re.DOTALL)),
+    ("attachment", re.compile(r"\s*\[media attached: \d+ files?\][^\n]*\n?"
+                              r"(?:\s*\[media attached \d+/\d+\][^\n]*\n?(?:[A-Za-z_]+: [^\n]*\n?)*)*")),
+)
+
+
+def _unwrapped(text: str) -> tuple[str, str, tuple[str, ...]]:
+    """(the user's words, the harness blocks before them, their kinds): blocks come off the front, then the stamp."""
+    text, blocks, kinds = (text or "").strip(), [], []
+    while True:
+        for kind, pattern in HARNESS_BLOCKS:
+            if match := pattern.match(text):
+                blocks.append(match.group(0).strip())
+                kinds.append(kind)
+                text = text[match.end():].lstrip()
+                break
+        else:
+            break
+    return _unstamp(text), "\n".join(blocks), tuple(dict.fromkeys(kinds))
+
+
 def _chain(trace: Trace, generation: Node) -> list[Node]:
     nested = sorted((d for d in _descendants(trace, generation) if d.type == "GENERATION"),
                     key=lambda n: (n.depth, n.start))
@@ -122,6 +146,8 @@ class Parts:
     answer: str | None
     answer_at: str | None
     calls: list[tuple[str, str, str | None]]
+    harness: str = ""                        # the blocks a harness wrote before the user's words
+    harness_kinds: tuple[str, ...] = ()      # "context" (documents selected), "attachment" (files attached)
 
 
 def parts_of(trace: Trace) -> Parts | str:
@@ -135,7 +161,7 @@ def parts_of(trace: Trace) -> Parts | str:
         if len(msgs) >= len(fullest_msgs):
             fullest, fullest_msgs = generation, msgs
     users = [m for m in fullest_msgs if m.role == "user"]
-    user_raw = _unstamp(users[-1].text if users else _asked(trace.raw.get("input")))
+    user_raw, harness, harness_kinds = _unwrapped(users[-1].text if users else _asked(trace.raw.get("input")))
     if not user_raw:
         return "no-user-message"
     answer_raw, answer_at = None, None
@@ -147,7 +173,8 @@ def parts_of(trace: Trace) -> Parts | str:
     if answer_raw is None:
         answer_raw = _text(trace.raw.get("output")) or None
     last_made, _ = output_text(_output(trace, generations[-1]))
-    return Parts(generations, fullest, users, user_raw, answer_raw, answer_at, _calls(fullest_msgs, last_made, trace))
+    return Parts(generations, fullest, users, user_raw, answer_raw, answer_at, _calls(fullest_msgs, last_made, trace),
+                 harness, harness_kinds)
 
 
 def turn_of(trace: Trace, ctx: TurnContext) -> dict | str:
@@ -160,7 +187,7 @@ def turn_of(trace: Trace, ctx: TurnContext) -> dict | str:
     oks = [result is not None and not TOOL_ERROR.search(result) for _, _, result in calls]
     names = [name for name, _, _ in calls]
     masker = ctx.masker
-    flags = set()
+    flags = set(parts.harness_kinds)                 # the words rest on documents the user selected or attached
     if any(name in ctx.web_tools for name in names):
         flags.add("web_search")
     if any(name in ctx.drafting_tools for name in names):
@@ -176,6 +203,9 @@ def turn_of(trace: Trace, ctx: TurnContext) -> dict | str:
     stamp = parse_time(trace.raw.get("timestamp"))
     session = trace.raw.get("sessionId")
     prompts = [p for g in generations if (p := _prompt_tokens(trace, g)) is not None]
+    user = {"text": masker.mask(user_raw)[:USER_MAX_CHARS], "chars": len(user_raw)}
+    if parts.harness:
+        user["context"] = masker.mask(parts.harness)[:USER_MAX_CHARS]
     return {
         "id": "t-" + short_hash(f"{trace_id}\n{observation}"),
         "kind": "turn",
@@ -186,7 +216,7 @@ def turn_of(trace: Trace, ctx: TurnContext) -> dict | str:
         "session": short_hash(str(session)) if session else None,
         "k": max(1, len(users)),
         "asked_on": stamp.astimezone(ZoneInfo(ctx.pack.timezone)).date().isoformat() if stamp else None,
-        "user": {"text": masker.mask(user_raw)[:USER_MAX_CHARS], "chars": len(user_raw)},
+        "user": user,
         "answer": None if answer_raw is None else {"text": masker.mask(answer_raw)[:ANSWER_MAX_CHARS],
                                                    "chars": len(answer_raw), "observation": answer_at},
         "tools": [{"name": name, "args": masker.mask(args)[:TOOL_ARGS_MAX_CHARS], "ok": ok}
@@ -196,7 +226,8 @@ def turn_of(trace: Trace, ctx: TurnContext) -> dict | str:
         "cited": _unique(ctx.pack.refs_in_text(answer_raw or "")),
         "prompt_tokens_max": max(prompts) if prompts else None,
         "flags": sorted(flags),
-        "masks": masker.scan({"user": user_raw, "answer": answer_raw or "", "args": [args for _, args, _ in calls]}),
+        "masks": masker.scan({"user": user_raw, "context": parts.harness, "answer": answer_raw or "",
+                              "args": [args for _, args, _ in calls]}),
     }
 
 

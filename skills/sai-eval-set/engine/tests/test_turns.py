@@ -5,12 +5,13 @@ import hashlib
 import json
 import re
 
+import pytest
 from sai_evalset.load import normalize
 from sai_evalset.packs import get_pack
 from sai_evalset.turns import TurnContext, sessions_of, turn_of
 
-from tests.legal import (DRAFT, GET, ID_PATTERN, PLANTED, SEARCH, SEARCH_RESULT, WEB, langchain_trace, leaked,
-                         legal_trace, no_user_trace)
+from tests.legal import (ATTACHED_BLOCK, CONTEXT_BLOCK, DRAFT, GET, ID_PATTERN, PLANTED, SEARCH, SEARCH_RESULT, WEB,
+                         langchain_trace, leaked, legal_trace, no_user_trace)
 
 VN = get_pack("vn-legal")
 
@@ -61,6 +62,17 @@ def test_turn_of_reads_langchain_messages():
 
 def test_turn_of_skips_trace_without_user_message():
     assert turn(no_user_trace()) == "no-user-message"
+
+
+@pytest.mark.parametrize(("block", "flag"), [(CONTEXT_BLOCK, "context"), (ATTACHED_BLOCK, "attachment")])
+def test_turn_keeps_the_users_words_apart_from_the_harness_block(block, flag):
+    """A harness writes the documents a user selected or attached before the user's stamped words: the question is the
+    words; the block is kept apart, masked, and the turn flagged, since a case would need those documents."""
+    raw = legal_trace(trace_id="wrapped", user=f"{block}[Fri 2099-06-05 22:55 GMT+7] Tóm tắt văn bản này.",
+                      answer="Đây là bản tóm tắt.", stamp=False)
+    got = turn(raw)
+    assert got["user"]["text"] == "Tóm tắt văn bản này." and got["user"]["chars"] == len("Tóm tắt văn bản này.")
+    assert flag in got["flags"] and got["user"]["context"].startswith(block.splitlines()[0])
 
 
 def test_turn_of_reads_the_question_from_a_text_input():

@@ -1,7 +1,8 @@
 """sample: case stubs for one of the plan's targets, drawn from the candidates into a new file the agent then owns.
 
 The pool is the questions imported, each once after folding, and the turns mined at the start of a session (k = 1), less
-any candidate a draft already names. The target's sources narrow the pool when it names them. The draw is seeded with
+any candidate a draft already names and the turns that rest on documents the user selected or attached (a case can't
+carry those documents yet). The target's sources narrow the pool when it names them. The draw is seeded with
 the set's seed and the target's id, and it is stratified by topic: each topic gets its share, the largest remainders
 first. A stub names its candidate and drafts what the candidate brings (an imported answer and its citations). The
 facets are left for the agent to fill in. A candidate the engine didn't mark clean gets `question: null` and a note to
@@ -20,6 +21,7 @@ from .refusals import Refusal
 from .workspace import Workspace, atomic_write
 
 NOT_CLEAN = "  # not clean: write the question in your own words"
+DOCUMENTS = frozenset({"context", "attachment"})      # turn flags: the words rest on documents the user selected or attached
 
 
 def _stratified(pool: list[dict], wanted: int, rng: random.Random) -> list[dict]:
@@ -78,6 +80,7 @@ def sample(ws: Workspace, *, cell: str, n: int | None = None) -> tuple[Path, int
     wanted = n if n is not None else max(0, target.target - drafted)
     pool = sorted((r for r in load_candidates(ws).values()
                    if (r["kind"] == "question" or (r["kind"] == "turn" and r["k"] == 1)) and not r.get("dup_of")
+                   and not DOCUMENTS & set(r.get("flags") or [])
                    and r["id"] not in used and (not target.sources or r["source"] in target.sources)),
                   key=lambda r: r["id"])
     if len(pool) < wanted:

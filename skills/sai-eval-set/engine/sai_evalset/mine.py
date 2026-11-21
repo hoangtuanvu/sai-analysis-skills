@@ -26,7 +26,7 @@ from .workspace import Workspace, dumps_jsonl
 
 MINED = "candidates/mined.jsonl"
 SUMMARY = "mine.md"
-FLAGS = ("clean", "unaccented", "web_search", "drafting", "failed")
+FLAGS = ("clean", "unaccented", "web_search", "drafting", "failed", "context", "attachment")
 
 
 @dataclass
@@ -158,6 +158,9 @@ def _summary(ws: Workspace, turns: list[dict], sessions: list[dict], settings: d
               f"Turns: {len(turns)} in {len(sessions)} sessions ({sum(s['complete'] for s in sessions)} complete). "
               "By turn: " + ", ".join(f"k={k}{'+' if k == 5 else ''} {by_k[k]}" for k in range(1, 6)) + ".",
               "Flags: " + ", ".join(f"{flag} {flags[flag]}" for flag in FLAGS) + ".",
+              *(["Context and attachment: the user's words came after documents the user selected or attached (the "
+                 "turn's user.context holds that block, masked); sample leaves these turns out, as a case can't carry "
+                 "the documents yet."] if flags["context"] or flags["attachment"] else []),
               "Masked: " + (", ".join(f"{kind} {n}" for kind, n in sorted(masks.items())) or "nothing") + ".",
               "Tools seen: " + (", ".join(f"{masker.mask(name)} {n}" for name, n in sorted(tools.items())) or "none") + ".",
               f"Evidence: {sum(bool(t['retrieved']) for t in turns)} turns with retrieved ids, "
