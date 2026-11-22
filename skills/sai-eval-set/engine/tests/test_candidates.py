@@ -88,6 +88,17 @@ def test_show_tool_result_masked(ws):
     assert show(ws, turn["id"], part="answer") == "Phạt tiền."
 
 
+def test_show_part_finds_a_hashed_trace(ws, tmp_path):
+    """M5: a trace id holding personal data is stored hashed; show --part still finds the trace in its source."""
+    trace = legal_trace(trace_id=f"trace-{PLANTED['phone']}", user="Thủ tục ly hôn?", answer="Nộp đơn tại tòa.",
+                        session="session-h")
+    (tmp_path / "h.json").write_text(json.dumps([trace], ensure_ascii=False), encoding="utf-8")
+    mine(Workspace.open(ws.root), [tmp_path / "h.json"])
+    opened = Workspace.open(ws.root)
+    hashed = next(r for r in load_candidates(opened).values() if r["kind"] == "turn" and r["trace"].startswith("h-"))
+    assert show(opened, hashed["id"], part="answer") == "Nộp đơn tại tòa."
+
+
 def test_show_after_source_changed_prints_stored_record(ws, tmp_path):
     turn = next(r for r in load_candidates(ws).values() if r["kind"] == "turn" and r["trace"] == "t1")
     (tmp_path / "x.json").write_text("[]", encoding="utf-8")
@@ -101,3 +112,15 @@ def test_show_unknown_id_refused(ws):
     assert caught.value.key == "unknown-id"
     run = cli("show", ws.root, "t-000000000000", env=ENV)
     assert run.returncode == 2 and "`list` shows the candidates" in run.stderr
+
+
+def test_show_max_cuts_each_long_text_and_keeps_the_json_whole(ws):
+    """--max cuts each text longer than it, marking the cut; what show prints still parses, its ids whole."""
+    turn = next(r for r in load_candidates(ws).values() if r["kind"] == "turn" and r["trace"] == "t1")
+    run = cli("show", ws.root, turn["id"], "--max", "12", env=ENV)
+    assert run.returncode == 0, run.stderr
+    shown = json.loads(run.stdout)
+    assert shown["id"] == turn["id"] and shown["trace"] == "t1"
+    assert shown["user"]["text"] == "Vượt đèn đỏ …[cut: 30 characters in all]"
+    assert shown["answer"]["text"] == "Phạt tiền."                    # short enough: whole
+    assert show(ws, turn["id"], part="tool-result:2", most=5).endswith("…[cut: 11 characters in all]")

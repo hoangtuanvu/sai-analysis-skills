@@ -1,0 +1,20 @@
+[
+ {
+  "answer": "Kh\u00f4ng c\u00f3 lu\u1eadt n\u00e0y.",
+  "contexts": [],
+  "id": 0,
+  "is_impossible": true,
+  "question": "Lu\u1eadt n\u00e0o c\u1ea5m nu\u00f4i r\u1ed3ng trong nh\u00e0?"
+ },
+ {
+  "answer": "Kh\u00f4ng qu\u00e1 15 ng\u00e0y l\u00e0m vi\u1ec7c.",
+  "contexts": [
+   {
+    "filename": "luat-31-2099-qh99.pdf"
+   }
+  ],
+  "id": 1,
+  "is_impossible": false,
+  "question": "C\u1ea5p \u0111\u1ed5i gi\u1ea5y ch\u1ee9ng nh\u1eadn quy\u1ec1n s\u1eed d\u1ee5ng \u0111\u1ea5t m\u1ea5t bao l\u00e2u?"
+ }
+]

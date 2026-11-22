@@ -125,8 +125,9 @@ def test_build_qa_from_import_and_from_turn(ws):
     question, turn = by_text(ws, "Thời hạn cấp đổi"), by_text(ws, "Ly hôn đơn phương")
     write_cases(ws, [draft("qa-a", question["id"]), draft("qa-b", turn["id"])])
     built = build(ws)
-    assert [c["case_id"] for c in built.cases] == ["qa-a", "qa-b"] and not built.problems
-    first, second = built.cases
+    by_id = {case["case_id"]: case for case in built.cases}      # the plan reports unaccented: the engine's variants
+    assert sorted(by_id) == ["qa-a", "qa-a-unaccented", "qa-b", "qa-b-unaccented"] and not built.problems
+    first, second = by_id["qa-a"], by_id["qa-b"]
     assert first["question"] == "Thời hạn cấp đổi sổ đỏ?" and first["sources"] == [{"source": question["source"],
                                                                                     "row": question["row"],
                                                                                     "candidate": question["id"]}]
@@ -168,16 +169,6 @@ def test_unknown_from_and_duplicates(ws):
     assert rules == ["BLD-duplicate-question", "BLD-unknown-from", "SCH-duplicate-id"]
 
 
-def test_conversation_skipped_with_warning(ws):
-    conversation = {"case_id": "conv-a", "kind": "conversation", "origin": "authored", "persona": "citizen",
-                    "domain": "land", "job": "ask", "input": {"mode": "live", "turns": [{"n": 1}]}}
-    write_cases(ws, [conversation])
-    data = plan_data(kinds=["qa", "retrieval", "conversation"])
-    (ws.root / "plan.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    built = build(ws)
-    assert built.cases == [] and [(p.rule, p.severity) for p in built.problems] == [("BLD-conversation-later", "warning")]
-
-
 def test_case_sha_ignores_engine_owned_keys():
     case = {"case_id": "a", "question": "Q?", "expected": {"behavior": "answer"}}
     assert case_sha({**case, "split": "test", "eligible": True}) == case_sha(case)
@@ -194,5 +185,7 @@ def test_build_is_deterministic_and_records_draft_origins(ws):
     first = build(ws)
     before = (ws.root / "build" / "set.jsonl").read_bytes()
     assert build(Workspace.open(ws.root)) and (ws.root / "build" / "set.jsonl").read_bytes() == before
-    assert first.cases[0]["drafts"] == {"behavior": "llm_drafted", "evidence": "imported", "reference_answer": "imported"}
-    assert first.cases[1]["drafts"]["reference_answer"] == "llm_drafted"
+    by_id = {case["case_id"]: case for case in first.cases}
+    assert by_id["qa-a"]["drafts"] == {"behavior": "llm_drafted", "evidence": "imported", "reference_answer": "imported"}
+    assert by_id["qa-b"]["drafts"]["reference_answer"] == "llm_drafted"
+    assert by_id["qa-a-unaccented"]["drafts"] == by_id["qa-a"]["drafts"]      # the engine's variant takes its parent's

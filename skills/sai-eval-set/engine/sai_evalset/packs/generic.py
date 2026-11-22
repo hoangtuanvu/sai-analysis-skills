@@ -34,7 +34,12 @@ stats: {confidence: 0.95, expected_pass: 0.8, max_halfwidth_pp: 10, paired_drop_
 targets:
   - {id: TODO, kind: qa, split: test, min: 62, target: 100}
 sources: []
-splits: {dev: 0.5, test: 0.35, holdout: 0.15, seed: 7}
+splits:
+  dev: 0.5
+  test: 0.35
+  holdout: 0.15
+  seed: 7
+  holdout_custody: TODO  # who keeps the holdout's files and when they leave it; the card quotes it
 labelling:
   labellers: [{id: L1, role: expert}, {id: L2, role: expert}, {id: L3, role: adjudicator}]
   roster: TODO           # who keeps the list of which person each labeller id is (never in this folder)
@@ -74,6 +79,9 @@ class GenericPack:
 
     def unaccented(self, text: str) -> bool:
         return False
+
+    def unaccent(self, text: str) -> str:
+        return text
 
     def parse_ref(self, ref: str) -> Ref:
         """`<doc>[#<part>][@YYYY-MM-DD]`, each part an id without spaces, # or @."""

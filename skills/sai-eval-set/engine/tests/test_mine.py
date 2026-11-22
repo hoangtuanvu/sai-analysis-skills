@@ -9,10 +9,13 @@ from datetime import date
 
 import pytest
 import yaml
+from sai_evalset.check import check
+from sai_evalset.imports import import_table
 from sai_evalset.mine import mine
 from sai_evalset.workspace import Workspace
 
-from tests.legal import ID_PATTERN, PLANTED, SEARCH, SEARCH_RESULT, leaked, legal_trace, no_user_trace
+from tests.legal import (ATTACHED_BLOCK, CONTEXT_BLOCK, FILE_TOOLS, ID_PATTERN, PLANTED, SEARCH, SEARCH_RESULT,
+                         file_agent_trace, leaked, legal_trace, no_user_trace)
 from tests.plans import plan_data
 from tests.traces import cli
 
@@ -95,6 +98,96 @@ def test_mine_again_after_privacy_yaml_changes(tmp_path):
     assert report.added == ["a.json"]
     assert "Lan Anh" not in (ws.root / "candidates" / "mined.jsonl").read_text(encoding="utf-8")
     assert "clean" not in next(r for r in mined(ws) if r["kind"] == "turn")["flags"]
+
+
+def docs_trace(trace_id: str, block: str, session: str) -> dict:
+    return legal_trace(trace_id=trace_id, session=session, stamp=False, answer="Đây là bản tóm tắt.",
+                       user=f"{block}[Fri 2099-06-05 22:55 GMT+7] Tóm tắt văn bản này.")
+
+
+def test_mine_again_after_the_corpus_map_changes(tmp_path):
+    ws = make_set(tmp_path)
+    export = write_json(tmp_path / "d.json", [docs_trace("d1", CONTEXT_BLOCK, "session-d")])
+    mine(ws, [export])
+    (tmp_path / "corpus.csv").write_text("ref,corpus_id,name\nsrc:user-docs:ket-luan-01,u-01,Kết luận số 01 năm 2099.pdf\n",
+                                         encoding="utf-8")
+    assert cli("inputs", ws.root, tmp_path / "corpus.csv", "--kind", "corpus_map", env=ENV).returncode == 0
+    report = mine(Workspace.open(ws.root), [export])
+    assert report.added == ["d.json"]
+    turn = next(r for r in mined(ws) if r["kind"] == "turn")
+    assert turn["user"]["documents"][0]["ref"] == "src:user-docs:ket-luan-01"
+
+
+def test_mine_md_counts_documents(tmp_path):
+    ws = make_set(tmp_path)
+    mine(ws, [write_json(tmp_path / "d.json", [docs_trace("d1", CONTEXT_BLOCK, "session-d1"),
+                                               docs_trace("d2", ATTACHED_BLOCK, "session-d2")])])
+    assert ("Documents: 2 turns rest on documents the user selected or attached; 0 of 2 documents named in the corpus "
+            "map." in (ws.root / "mine.md").read_text(encoding="utf-8"))
+
+
+def test_summaries_are_engine_files(tmp_path):
+    ws = make_set(tmp_path)
+    mine(ws, [write_json(tmp_path / "a.json", [session_turn(1)])])
+    (tmp_path / "q.csv").write_text("Câu hỏi\nThủ tục ly hôn?\n", encoding="utf-8")
+    import_table(Workspace.open(ws.root), tmp_path / "q.csv", "question=Câu hỏi")
+    assert {"mine.md", "import.md"} <= set(Workspace.open(ws.root).data["derived"])
+    (ws.root / "mine.md").write_text("edited\n", encoding="utf-8")
+    problems = check(Workspace.open(ws.root), today=date(2099, 6, 1)).problems
+    assert any(p.rule == "INT-derived-changed" and p.where == "mine.md" for p in problems)
+
+
+def file_plan(tmp_path, ws, **evidence):
+    data = plan_data(evidence=evidence or {"tools": [SEARCH], "id_pattern": ID_PATTERN})
+    data["agent"]["tools"] = data["agent"]["tools"] + list(FILE_TOOLS)
+    (ws.root / "plan.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+def test_mine_one_trace_per_file_in_five_sessions(tmp_path):
+    ws = make_set(tmp_path)
+    file_plan(tmp_path, ws)
+    every_tool = [(name, {"x": 1}, "xong.") for name in FILE_TOOLS[1:]]
+    exports = []
+    for n, (session, k) in enumerate([("s1", 1), ("s1", 2), ("s2", 1), ("s3", 1), ("s4", 1), ("s5", 1)], 1):
+        history = [("Câu hỏi đầu?", "Đáp.")] if k == 2 else ()
+        trace = file_agent_trace(trace_id=f"one-{n}", session=session, user=f"Câu hỏi {n}?", answer="Đáp.",
+                                 history=history, reads=[(f"/kb/file-{n}.md", "Nội dung.")], tools=every_tool)
+        exports.append(write_json(tmp_path / f"turn-{n}.json", trace))
+    report = mine(Workspace.open(ws.root), exports)
+    summary = (ws.root / "mine.md").read_text(encoding="utf-8")
+    assert report.turns == 6 and report.sessions == 5 and "k=1 5, k=2 1, k=3 0, k=4 0, k=5+ 0" in summary
+    assert all(name in summary for name in FILE_TOOLS)
+
+
+def test_mine_md_reports_each_evidence_tool(tmp_path):
+    ws = make_set(tmp_path)
+    file_plan(tmp_path, ws, tools=["read_file"], id_pattern=r"doc-[0-9a-z-]+(?=\.md)")
+    (tmp_path / "corpus.csv").write_text("ref,corpus_id\n31/2099/QH99#d7,doc-31-d7\n", encoding="utf-8")
+    assert cli("inputs", ws.root, tmp_path / "corpus.csv", "--kind", "corpus_map", env=ENV).returncode == 0
+    reads = [(f"/corpus/{name}.md", "Nội dung.") for name in ("doc-31-d7", "doc-x", "doc-y")]
+    trace = file_agent_trace(trace_id="reads", session="session-r", user="Tra cứu.", answer="Đáp.", reads=reads)
+    mine(Workspace.open(ws.root), [write_json(tmp_path / "r.json", [trace])])
+    assert ("Evidence tools: read_file 3 calls, 1 with ids kept, 2 ids dropped (neither a reference nor in the corpus "
+            "map)." in (ws.root / "mine.md").read_text(encoding="utf-8"))
+
+
+def test_mine_md_lists_twenty_sources_then_counts(tmp_path):
+    ws = make_set(tmp_path)
+    exports = [write_json(tmp_path / f"t-{n:02d}.json", session_turn(1, f"session-{n}")) for n in range(25)]
+    mine(ws, exports)
+    summary = (ws.root / "mine.md").read_text(encoding="utf-8")
+    assert sum(line.startswith("| S") for line in summary.splitlines()) == 20
+    assert "and 5 more sources: set.json lists every one." in summary
+
+
+def test_mine_again_after_the_candidate_format_changes(tmp_path):
+    ws = make_set(tmp_path)
+    export = write_json(tmp_path / "a.json", [session_turn(1)])
+    mine(ws, [export])
+    ws = Workspace.open(ws.root)
+    del ws.data["sources"][0]["settings"]["format"]
+    ws.save()
+    assert mine(Workspace.open(ws.root), [export]).added == ["a.json"]
 
 
 def test_mine_changed_file_refused(tmp_path):

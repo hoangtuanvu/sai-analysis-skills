@@ -35,5 +35,11 @@ def n_kappa(halfwidth: float, p_o: float = 0.85, p_e: float = 0.5, confidence: f
     return ceil(z * z * p_o * (1 - p_o) / (halfwidth * halfwidth * (1 - p_e) ** 2))
 
 
+def wilson_halfwidth(p: float, n: int, confidence: float = 0.95) -> float:
+    """Half the width of the Wilson score interval for a pass rate p measured on n cases."""
+    z = z_of(confidence)
+    return z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+
+
 def with_design_effect(n: int, mean_cluster_size: float) -> int:
     return ceil(n * max(1.0, mean_cluster_size))

@@ -1,0 +1,96 @@
+# Drafted by `sai-evalset sample --cell conv-k5` from 20 qa cases (seed 7). Each asks its qa case again at turn 5,
+# after 4 lead-ins replayed from mined turns: check that no lead-in changes the answer (an expert confirms it), and write any lead-in anew that doesn't fit.
+- case_id: conv-k5-0001
+  kind: conversation
+  origin: composed
+  inherits: qa-land-0003
+  persona: citizen
+  domain: land
+  job: ask
+  input:
+    mode: replay
+    turns:
+    - n: 1
+      user:
+        source: t-b18dd95436dd
+      assistant:
+        source: t-b18dd95436dd
+    - n: 2
+      user:
+        source: t-3ca25adfd968
+      assistant:
+        source: t-3ca25adfd968
+    - n: 3
+      user:
+        source: t-a2036c95867e
+      assistant:
+        source: t-a2036c95867e
+    - n: 4
+      user:
+        source: t-ebd2bb51e20a
+      assistant:
+        source: t-ebd2bb51e20a
+    - n: 5
+- case_id: conv-k5-0002
+  kind: conversation
+  origin: composed
+  inherits: qa-form-0001
+  persona: citizen
+  domain: land
+  job: ask
+  input:
+    mode: replay
+    turns:
+    - n: 1
+      user:
+        source: t-5813ac23149e
+      assistant:
+        source: t-5813ac23149e
+    - n: 2
+      user:
+        source: t-3742c7d94ccf
+      assistant:
+        source: t-3742c7d94ccf
+    - n: 3
+      user:
+        source: t-fb828630bcc2
+      assistant:
+        source: t-fb828630bcc2
+    - n: 4
+      user:
+        source: t-7d9965b74c3c
+      assistant:
+        source: t-7d9965b74c3c
+    - n: 5
+# Written by hand: the mined turns give no third history that keeps the conversations apart.
+- case_id: conv-k5-0003
+  kind: conversation
+  origin: composed
+  inherits: qa-land-0001
+  persona: citizen
+  domain: land
+  job: ask
+  input:
+    mode: replay
+    turns:
+    - n: 1
+      user:
+        text: Chào bạn.
+      assistant:
+        text: Chào bạn, tôi có thể giúp gì?
+    - n: 2
+      user:
+        text: Tôi có một câu hỏi pháp luật.
+      assistant:
+        text: Bạn cứ hỏi.
+    - n: 3
+      user:
+        text: Tôi hỏi hơi dài, bạn chờ nhé.
+      assistant:
+        text: Vâng.
+    - n: 4
+      user:
+        text: Tôi hỏi luôn đây.
+      assistant:
+        text: Mời bạn hỏi.
+    - n: 5

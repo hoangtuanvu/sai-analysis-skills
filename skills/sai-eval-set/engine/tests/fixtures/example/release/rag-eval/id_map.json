@@ -1,0 +1,20 @@
+{
+ "0": "qa-ascii-0001",
+ "1": "qa-docs-0001",
+ "10": "qa-land-0005",
+ "11": "qa-land-0005-unaccented",
+ "12": "qa-repealed-0001",
+ "13": "qa-repealed-0001-unaccented",
+ "14": "qa-traffic-0003",
+ "15": "qa-traffic-0003-unaccented",
+ "16": "qa-unheld-0001",
+ "17": "qa-unheld-0001-unaccented",
+ "2": "qa-docs-0001-unaccented",
+ "3": "qa-future-0001",
+ "4": "qa-future-0001-unaccented",
+ "5": "qa-land-0001",
+ "6": "qa-land-0001-colloquial",
+ "7": "qa-land-0001-unaccented",
+ "8": "qa-land-0003",
+ "9": "qa-land-0003-unaccented"
+}

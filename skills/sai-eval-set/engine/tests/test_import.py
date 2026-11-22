@@ -3,6 +3,7 @@
 import json
 import os
 import time
+import unicodedata
 from datetime import date
 
 import pytest
@@ -126,10 +127,29 @@ def test_labeller_names_become_pseudonyms(tmp_path):
     path = questions(tmp_path, [row(1, "A?", who="Luật sư Trần Văn Một"), row(2, "B?", who="Luật sư Lê Thị Hai"),
                                 row(3, "C?", who="Luật sư Trần Văn Một")])
     import_table(ws, path, MAP)
-    assert [r["labeller"] for r in imported(ws)] == ["ext-1", "ext-2", "ext-1"]
+    assert [r["answered_by"] for r in imported(ws)] == ["ext-1", "ext-2", "ext-1"]
     for name in ("candidates/imported.jsonl", "import.md"):
         text = (ws.root / name).read_text(encoding="utf-8")
         assert "Trần Văn Một" not in text and "Lê Thị Hai" not in text
+
+
+def test_who_answered_is_answered_by_and_labeller_still_reads(tmp_path):
+    """The question set's own answerers are not the plan's labellers: the field is answered_by; labeller= is its old
+    spelling, still read."""
+    ws = make_set(tmp_path)
+    path = questions(tmp_path, [row(1, "A?", who="Luật sư Trần Văn Một")])
+    import_table(ws, path, MAP.replace("labeller=", "answered_by="))
+    assert imported(ws)[0]["answered_by"] == "ext-1"
+
+
+def test_imported_text_is_nfc_in_every_pack(tmp_path):
+    ws = Workspace.create(tmp_path / "generic", pack="generic", label="Generic", seed=7, today=date(2099, 6, 1))
+    nfd = unicodedata.normalize("NFD", "Vượt đèn đỏ bị phạt bao nhiêu?")
+    import_table(ws, questions(tmp_path, [row(1, nfd, answer=nfd, topic=unicodedata.normalize("NFD", "giao thông"))]),
+                 MAP)
+    record = imported(ws)[0]
+    assert all(unicodedata.is_normalized("NFC", text)
+               for text in (record["question"]["text"], record["answer"]["text"], record["topic"]))
 
 
 def test_answered_on_formats(tmp_path):

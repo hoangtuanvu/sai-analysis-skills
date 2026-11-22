@@ -84,3 +84,9 @@ def test_hide_list():
 def test_hide_list_matches_unaccented_spelling():
     masker = get_pack("vn-legal").masker(hide=["Nguyễn Văn Thử"])
     assert masker.mask("nguyen van thu gửi đơn") == "<name> gửi đơn"
+
+
+def test_vn_masks_a_name_split_by_a_zero_width_character(masker):
+    """M8: a format character between two letters joins them; anywhere else it still parts words."""
+    assert masker.mask("ông Ngu" + chr(0x200B) + "yễn Văn Thử hỏi") == "ông <name> hỏi"
+    assert "<" not in masker.mask("Hà Nội" + chr(0x200B) + " đẹp")

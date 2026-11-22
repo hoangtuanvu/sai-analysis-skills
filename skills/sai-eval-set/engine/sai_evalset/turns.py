@@ -16,15 +16,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from .calls import _descendants, call_messages, messages_of, messages_source, outer_generations, output_text, usage_of
-from .limits import ANSWER_MAX_CHARS, TOOL_ARGS_MAX_CHARS, USER_MAX_CHARS
+from .corpus import CorpusMap, name_key
+from .limits import ANSWER_MAX_CHARS, TOOL_ARGS_MAX_CHARS, TOOL_RESULT_MAX_CHARS, USER_MAX_CHARS
 from .load import Node, Trace, parse_time
-from .masking import Masker
-from .packs import Pack
+from .masking import Masker, _letters
+from .packs import Pack, RefError
 from .text import STAMP, TOOL_ERROR, text_of
 
 SKIPPED = ("no-user-message", "no-generation")
@@ -40,6 +42,7 @@ class TurnContext:
     web_tools: tuple[str, ...]
     drafting_tools: tuple[str, ...]
     max_verbatim_user_chars: int
+    corpus: CorpusMap | None = None          # names the documents a turn rests on, when the team gave one
 
 
 def short_hash(text: str) -> str:
@@ -58,6 +61,27 @@ HARNESS_BLOCKS = (
     ("attachment", re.compile(r"\s*\[media attached: \d+ files?\][^\n]*\n?"
                               r"(?:\s*\[media attached \d+/\d+\][^\n]*\n?(?:[A-Za-z_]+: [^\n]*\n?)*)*")),
 )
+
+
+_DOCUMENT_LINES = (("selected", re.compile(r"\s*-\s*name:\s*(.+?)\s*")),       # a context block's selected_documents
+                   ("attached", re.compile(r"\s*file_name:\s*(.+?)\s*")))     # an attachment block's files
+
+
+def documents_in(block: str) -> list[tuple[str, str]]:
+    """(role, name as written) of each document a harness block names, in order, each once."""
+    found: list[tuple[str, str]] = []
+    for line in block.splitlines():
+        for role, pattern in _DOCUMENT_LINES:
+            if match := pattern.fullmatch(line):
+                name = match.group(1).strip().strip("\"'").strip()
+                if name and (role, name) not in found:
+                    found.append((role, name))
+    return found
+
+
+def _document(role: str, name: str, ctx: TurnContext) -> dict:
+    row = ctx.corpus.by_name(name_key(name, ctx.pack)) if ctx.corpus is not None else None
+    return {"role": role, "name": unicodedata.normalize("NFC", ctx.masker.mask(name)), "ref": row.ref if row else None}
 
 
 def _unwrapped(text: str) -> tuple[str, str, tuple[str, ...]]:
@@ -127,9 +151,57 @@ def _calls(msgs: list, last_calls: list[tuple[str, str]], trace: Trace) -> list[
     return calls
 
 
-def _found(text: str, ctx: TurnContext) -> list[str]:
-    refs = [m.group(0) for m in ctx.id_pattern.finditer(text)] if ctx.id_pattern else ctx.pack.refs_in_text(text)
-    return [ref for ref in refs if not ctx.masker.find(ref)]
+def _stored(text: str, masker: Masker, most: int) -> str:
+    """A text as a candidate stores it: masked, NFC in every pack (M1), cut."""
+    return unicodedata.normalize("NFC", masker.mask(text))[:most]
+
+
+def stored_id(value: str, masker: Masker) -> str:
+    """A trace's or observation's id as stored: as exported, or a hash when the masker finds personal data in it (M5)."""
+    return f"h-{short_hash(value)}" if masker.find(value) else value
+
+
+def _as_ref(found: str, ctx: TurnContext) -> str | None:
+    """An id found in an evidence tool's call as a reference: one the pack reads as written, or the ref of the corpus
+    map's row holding it as a corpus id or as a file name (a path's last part); else None."""
+    if ctx.masker.find(found):
+        return None
+    try:
+        ctx.pack.parse_ref(found)
+        return found
+    except RefError:
+        pass
+    if ctx.corpus is None:
+        return None
+    row = (ctx.corpus.by_corpus_id(found)
+           or ctx.corpus.by_name(name_key(found.rstrip("/").rsplit("/", 1)[-1], ctx.pack)))
+    return row.ref if row else None
+
+
+def evidence_ids(args: str, result: str | None, ctx: TurnContext) -> tuple[list[str], int]:
+    """(refs kept, ids dropped) of an evidence tool's call that returned: its arguments and its result are read, each
+    id the whole match of the plan's id_pattern (capture groups aside; a match running on into a letter or digit is
+    dropped, cut short), or with none the pack's citations."""
+    kept: list[str] = []
+    dropped = 0
+    for text in (args, result or ""):
+        text = _letters(text)
+        if ctx.id_pattern:                       # a match that stops inside an id ("31/2099/QH" of "31/2099/QH99")
+            found = []
+            for match in ctx.id_pattern.finditer(text):
+                if text[match.end():match.end() + 1].isalnum():
+                    dropped += 1
+                else:
+                    found.append(match.group(0))
+        else:
+            found = ctx.pack.refs_in_text(text)
+        for each in found:
+            ref = _as_ref(each, ctx)
+            if ref is None:
+                dropped += 1
+            elif ref not in kept:
+                kept.append(ref)
+    return kept, dropped
 
 
 def _unique(items: Iterable[str]) -> list[str]:
@@ -203,31 +275,41 @@ def turn_of(trace: Trace, ctx: TurnContext) -> dict | str:
     stamp = parse_time(trace.raw.get("timestamp"))
     session = trace.raw.get("sessionId")
     prompts = [p for g in generations if (p := _prompt_tokens(trace, g)) is not None]
-    user = {"text": masker.mask(user_raw)[:USER_MAX_CHARS], "chars": len(user_raw)}
+    user = {"text": _stored(user_raw, masker, USER_MAX_CHARS), "chars": len(user_raw)}
     if parts.harness:
-        user["context"] = masker.mask(parts.harness)[:USER_MAX_CHARS]
+        user["context"] = _stored(parts.harness, masker, USER_MAX_CHARS)
+        if found := documents_in(parts.harness):
+            user["documents"] = [_document(role, name, ctx) for role, name in found]
+    tools, retrieved = [], []
+    for (name, args, result), ok in zip(calls, oks):
+        tool = {"name": name, "args": _stored(args, masker, TOOL_ARGS_MAX_CHARS), "ok": ok,
+                "result": None if result is None else _stored(result, masker, TOOL_RESULT_MAX_CHARS),
+                "result_chars": len(result or ""), "args_chars": len(args)}
+        if name in ctx.evidence_tools and ok:      # a failed call's ids were asked for, never retrieved
+            kept, dropped = evidence_ids(args, result, ctx)
+            tool["evidence"] = {"kept": len(kept), "dropped": dropped}
+            retrieved += kept
+        tools.append(tool)
     return {
         "id": "t-" + short_hash(f"{trace_id}\n{observation}"),
         "kind": "turn",
         "source": ctx.source,
-        "trace": trace_id,
-        "observation": observation,
+        "trace": stored_id(trace_id, masker),
+        "observation": stored_id(observation, masker),
         "path": users[-1].text_path if users else None,
         "session": short_hash(str(session)) if session else None,
         "k": max(1, len(users)),
         "asked_on": stamp.astimezone(ZoneInfo(ctx.pack.timezone)).date().isoformat() if stamp else None,
         "user": user,
-        "answer": None if answer_raw is None else {"text": masker.mask(answer_raw)[:ANSWER_MAX_CHARS],
+        "answer": None if answer_raw is None else {"text": _stored(answer_raw, masker, ANSWER_MAX_CHARS),
                                                    "chars": len(answer_raw), "observation": answer_at},
-        "tools": [{"name": name, "args": masker.mask(args)[:TOOL_ARGS_MAX_CHARS], "ok": ok}
-                  for (name, args, _), ok in zip(calls, oks)],
-        "retrieved": _unique(ref for name, _, result in calls if name in ctx.evidence_tools and result
-                             for ref in _found(result, ctx)),
+        "tools": tools,
+        "retrieved": _unique(retrieved),
         "cited": _unique(ctx.pack.refs_in_text(answer_raw or "")),
         "prompt_tokens_max": max(prompts) if prompts else None,
         "flags": sorted(flags),
         "masks": masker.scan({"user": user_raw, "context": parts.harness, "answer": answer_raw or "",
-                              "args": [args for _, args, _ in calls]}),
+                              "args": [args for _, args, _ in calls], "results": [r or "" for _, _, r in calls]}),
     }
 
 

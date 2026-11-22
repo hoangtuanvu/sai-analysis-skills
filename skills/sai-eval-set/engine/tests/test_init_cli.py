@@ -24,12 +24,17 @@ def test_init_writes_the_set(tmp_path):
     run = init(folder)
     assert run.returncode == 0, run.stderr
     data = json.loads((folder / "set.json").read_text(encoding="utf-8"))
-    assert data == {"created": "2099-06-01", "derived": {}, "engine": "0.1.0", "label": "Synthetic set",
+    assert data == {"created": "2099-06-01", "derived": {}, "engine": "0.2.0", "label": "Synthetic set",
                     "pack": {"id": "vn-legal", "version": "1"}, "schema": 1, "seed": 7,
                     "set": "2099-06-01-synthetic", "sources": []}
     assert (folder / "plan.yaml").read_text(encoding="utf-8") == get_pack("vn-legal").plan_skeleton()
     assert "hide: []" in (folder / "privacy.yaml").read_text(encoding="utf-8")
     assert (folder / "cases").is_dir() and (folder / "inputs").is_dir()
+
+
+def test_version():
+    run = cli("--version", env=ENV)
+    assert run.returncode == 0 and run.stdout.strip() == "sai-evalset 0.2.0"
 
 
 def test_init_refuses_non_empty_folder(tmp_path):

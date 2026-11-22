@@ -10,13 +10,14 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from ...fold import fold
+from ...fold import fold, strip_marks
 from ...masking import Masker
 from ...rules import Problem, problem
 from .. import Ref, RefError, as_date, split_pin
 from ..generic import SKELETON as _GENERIC_SKELETON
 from .data import _LOWER_EXTRA
 from .detect import ALLOW, DETECTORS, PROTECT, prepare
+from .negatives import EXPECTED
 from .refs import SEARCH_PATTERN, DocumentId, IdError, ProvisionPath, _canonical, canonicalize, find_document_numbers
 from .refs import normalize_text
 
@@ -33,7 +34,7 @@ _CITATION = re.compile(
     re.IGNORECASE)
 
 
-NEGATIVES = ("fake_doc", "held_ascii", "held_unheld", "repealed_doc", "not_yet_in_force", "form_number")
+NEGATIVES = tuple(EXPECTED)          # fake_doc, held_ascii, held_unheld, repealed_doc, not_yet_in_force, form_number
 SKELETON = _GENERIC_SKELETON.replace(
     "users:\n",
     "as_of: TODO             # the date the law is judged at, YYYY-MM-DD\n"
@@ -102,6 +103,10 @@ class VnLegalPack:
     def unaccented(self, text: str) -> bool:
         """Typed without Vietnamese marks: three words or more, and no marked letter or đ."""
         return len(_WORDS.findall(text or "")) >= 3 and not any(ch in _MARKED for ch in text)
+
+    def unaccent(self, text: str) -> str:
+        """`text` as typed without Vietnamese marks: the marks dropped and đ written d, case and punctuation kept."""
+        return strip_marks(text)
 
     def parse_ref(self, ref: str) -> Ref:
         if not isinstance(ref, str) or not ref.strip():

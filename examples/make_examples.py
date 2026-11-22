@@ -10,8 +10,10 @@ placeholders that exercise the engine's privacy checks. Run from the repo root:
 - memo-agent.json: two turns of a drafting agent (MCP servers, skills, a shell and a sandbox), one export holding both
   traces, labelled memo-agent#1 and memo-agent#2.
 
-It also writes examples/legal-agent/, the sai-eval-set example: a made-up legal assistant's traces, a question set,
-a status table, and the plan and cases an agent would write (its README walks through them).
+It also writes examples/legal-agent/, the sai-eval-set example: a made-up legal assistant's traces (one session, more
+turns, and a file-reading harness one trace a file), a question set as CSV and XLSX, the team's status table and corpus
+map, the plan and cases an agent would write, fill_sheets.py to play the experts, and walkthrough.md, every command
+from init to export (its README says what each file is).
 """
 import json
 import subprocess

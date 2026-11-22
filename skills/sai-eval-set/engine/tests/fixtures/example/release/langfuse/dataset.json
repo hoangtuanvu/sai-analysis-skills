@@ -1,0 +1,14 @@
+{
+ "description": "Gate releases of a legal assistant on grounded answers and retrieval.",
+ "metadata": {
+  "content_sha": "73cc362429380d288821949fae9e82a8ec95828b44657175c0eed47f77aebd1f",
+  "engine": "0.2.0",
+  "pack": {
+   "id": "vn-legal",
+   "version": "1"
+  },
+  "release": "v1",
+  "split": "test"
+ },
+ "name": "eval-sets/legal-agent-example/v1/test"
+}

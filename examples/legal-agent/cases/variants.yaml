@@ -1,0 +1,7 @@
+- case_id: qa-land-0001-colloquial
+  kind: qa
+  origin: variant
+  variant_of: qa-land-0001
+  question: Đổi sổ đỏ mất mấy ngày vậy bạn?
+  slices:
+  - colloquial

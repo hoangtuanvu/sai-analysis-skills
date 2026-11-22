@@ -52,6 +52,45 @@ TOKENS: dict[str, str] = {
 }
 MASK_TOKEN = re.compile("|".join(re.escape(token) for token in sorted(set(TOKENS.values()))))
 
+# The keys whose values are ids, not text: the engine's own (a candidate's, a session's, a cluster's, a hash), an
+# export's trace and observation ids, the corpus map's ids, a source's, and the case ids that drafts name. A plate or a
+# phone pattern can match an id by chance (about 3 in 100 hex ids look like a plate), and a masked id can't be passed
+# back, so ids are never masked or scanned: masking applies to text.
+IDENTIFIERS = frozenset({"id", "case_id", "case_sha", "cluster_id", "from", "candidate", "source", "trace",
+                         "observation", "session", "corpus_id", "inherits", "variant_of", "derived_from", "dup_of",
+                         "near_of", "sheet_id"})
+WRITTEN = frozenset({"args", "result", "rubric", "checks"})   # below these, an "id" is text: what an agent sent or
+CUT = "…[cut: {n} characters in all]"                         # got, or a rubric item or check a person named
+
+
+def cut(text: str, most: int | None) -> str:
+    """The text, cut at `most` characters when longer, the cut marked with how long it was."""
+    return text if most is None or len(text) <= most else text[:most] + CUT.format(n=len(text))
+
+
+def _ids(value: object) -> bool:
+    """An id, or a list of them: what a key under IDENTIFIERS holds (anything else under one is read as text)."""
+    return isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def is_identifier(key: object, value: object, written: bool) -> bool:
+    """Whether a field holds an engine id, never masked or scanned: a key under IDENTIFIERS holding an id or a list of
+    them, outside a tool call's arguments or result and a rubric item's or check's (`written`)."""
+    return not written and key in IDENTIFIERS and _ids(value)
+
+
+def mask_fields(value: object, masker: "Masker", most: int | None = None, *, written: bool = False) -> object:
+    """A JSON value with every text in it masked, the engine's ids kept as they are (is_identifier), and, with `most`,
+    each text longer than that cut there, the cut marked."""
+    if isinstance(value, str):
+        return cut(masker.mask(value), most)
+    if isinstance(value, dict):
+        return {key: item if is_identifier(key, item, written) else
+                mask_fields(item, masker, most, written=written or key in WRITTEN) for key, item in value.items()}
+    if isinstance(value, list):
+        return [mask_fields(item, masker, most, written=written) for item in value]
+    return value
+
 
 @dataclass(frozen=True)
 class Detector:

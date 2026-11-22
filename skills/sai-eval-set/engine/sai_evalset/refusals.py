@@ -29,6 +29,32 @@ REFUSALS: dict[str, str] = {
     "pool-too-small": "{cell} needs {wanted} more, and only {left} unused candidates fit it: draw those with --n {left} "
                       "(this refusal drew nothing), and ask the data owner for more exports or questions",
     "sampled-exists": "{path} exists: edit it, or delete it to sample again",
+    "sampled-enough": "{cell} has {drafted} drafts, its target: draw more with --n N, or leave it",
+    "no-splits": "no case has a split yet: run `split` first",
+    "stale-build": "build/set.jsonl isn't what the drafts compile to now: run `build`, read what it reports, then issue "
+                   "the sheets",
+    "labeller": "{what}: give the plan's labeller ids (L1, L2…), experts for label and confirm, an adjudicator to "
+                "adjudicate",
+    "sheet-unknown": "{name} isn't a sheet this set issued: return the .xlsx the engine wrote, with its hidden tabs",
+    "sheet-merged": "{name} ({sheet}) was merged before: nothing more to do, or issue a new sheet for more labels",
+    "sheet-rows": "{name}: rows were added, removed or reordered, or a locked cell changed: return the sheet as issued, "
+                  "with only the editable cells filled",
+    "sheet-stale": "{name}: the drafts of {cases} changed since the sheet went out: issue a new sheet for them",
+    "sheet-values": "{name}: {cells}: fix those cells and return it",
+    "split-across": "one cluster of cases sits in two splits, {cases}: run `split --reconcile` to move it whole",
+    "split-frozen": "one cluster of cases sits in two splits that can't move (holdout, or exported), {cases}: retire "
+                    "one side (a `retire` action on a sheet) or change its evidence so the clusters part",
+    "lead-ins-too-few": "{cell} needs {wanted} clean turns as lead-ins and only {left} fit: write the lead-ins yourself "
+                        "(user and assistant text), or ask the data owner for more exports",
+    "histories-too-few": "{cell} needs {wanted} histories, and the mined turns give only {left} that keep at most "
+                         "{share} of its conversations in one cluster: draw those with --n {left} (this refusal drew "
+                         "nothing), then write the lead-ins of {write} conversations yourself (user and assistant "
+                         "text), or ask the data owner for more exports",
+    "check-errors": "check reports {n} errors: fix them (run check), then export",
+    "holdout-flag": "the holdout leaves its custody only with --holdout: add it if its owner agreed",
+    "no-corpus-map": "beir needs inputs/corpus_map.csv: add it with `inputs --kind corpus_map`",
+    "beir-unmapped": "{n} required or acceptable refs have no corpus id at --level {level}: add them to the corpus map, "
+                     "or export at --level document",
 }
 
 

@@ -17,18 +17,21 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 from .masking import Masker
+from .near import near_pairs
 from .packs import RefError
 from .refusals import Refusal
 from .tables import FormulaCell, read_table
 from .workspace import Workspace, dumps_jsonl, sha256_bytes
 
-FIELDS = ("question", "answer", "id", "topic", "evidence", "labeller", "answered_on")
+FIELDS = ("question", "answer", "id", "topic", "evidence", "answered_by", "answered_on")
+ALIASES = {"labeller": "answered_by"}       # the old name: the question set's answerers, not the plan's labellers
 IMPORTED = "candidates/imported.jsonl"
 SUMMARY = "import.md"
 _DMY = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
@@ -52,6 +55,11 @@ class ImportReport:
     already: bool = False
 
 
+def nfc(text: str) -> str:
+    """Stored text is NFC in every pack (M1): the generic pack's masker doesn't read NFC."""
+    return unicodedata.normalize("NFC", text)
+
+
 def parse_map(text: str, headers: list[str], *, name: str = "the file", masker: Masker | None = None) -> dict[str, str]:
     """The map's field → column pairs. A refusal masks the headers it lists: a file with no header row puts its first
     row there."""
@@ -62,6 +70,7 @@ def parse_map(text: str, headers: list[str], *, name: str = "the file", masker: 
         key, column = key.strip(), column.strip()
         if not equals or not key or not column:
             raise Refusal("bad-map", problem=f"has {said(pair.strip())!r}, which isn't field=column")
+        key = ALIASES.get(key, key)
         if key not in FIELDS:
             raise Refusal("bad-map", problem=f"names {said(key)}, which isn't one of {', '.join(FIELDS)}")
         if key in mapping:
@@ -134,7 +143,7 @@ def import_table(ws: Workspace, path: Path, mapping_text: str, *, sheet: str | N
             report.empty += 1
             continue
         answer = cells.get(mapping["answer"]) if "answer" in mapping else None
-        who = cells.get(mapping["labeller"]) if "labeller" in mapping else None
+        who = cells.get(mapping["answered_by"]) if "answered_by" in mapping else None
         if who:
             labellers.setdefault(who, f"ext-{len(labellers) + 1}")
         when = answered_on(cells.get(mapping["answered_on"])) if "answered_on" in mapping else None
@@ -148,14 +157,14 @@ def import_table(ws: Workspace, path: Path, mapping_text: str, *, sheet: str | N
                 cited.append(item)
             except RefError:
                 cited += [ref for ref in pack.refs_in_text(item) if not masker.find(ref)]
-        masked = masker.mask(question)
+        masked = nfc(masker.mask(question))
         record = {
             "id": "q-" + sha256_bytes(f"{sha}\n{n}".encode())[:12], "kind": "question", "source": sid, "row": n,
             "question": {"text": masked, "chars": len(question)},            # imported text is kept whole: an
-            "answer": {"text": masker.mask(answer), "chars": len(answer)} if answer else None,   # expert signs it
+            "answer": {"text": nfc(masker.mask(answer)), "chars": len(answer)} if answer else None,   # expert signs it
             "ext_id": masker.mask(cells[mapping["id"]]) if "id" in mapping and cells.get(mapping["id"]) else None,
-            "topic": masker.mask(cells[mapping["topic"]]) if "topic" in mapping and cells.get(mapping["topic"]) else None,
-            "answered_on": when, "labeller": labellers[who] if who else None,
+            "topic": nfc(masker.mask(cells[mapping["topic"]])) if "topic" in mapping and cells.get(mapping["topic"]) else None,
+            "answered_on": when, "answered_by": labellers[who] if who else None,
             "cited": list(dict.fromkeys(cited)),
             "flags": sorted(({"clean"} if masker.clean(question) else set())
                             | ({"unaccented"} if pack.unaccented(question) else set())),
@@ -186,10 +195,27 @@ def import_table(ws: Workspace, path: Path, mapping_text: str, *, sheet: str | N
     else:
         ws.add_source(path, kind="import", sha256=sha, size=len(data), extra=extra)
     everything = sorted(others + records, key=lambda r: (int(r["source"][1:]), r["row"]))
+    _mark_near(everything, pack)
     ws.write_derived(IMPORTED, dumps_jsonl(everything))
-    (ws.root / SUMMARY).write_text(_summary(ws, everything), encoding="utf-8")
+    ws.write_derived(SUMMARY, _summary(ws, everything).encode("utf-8"))           # pinned, as the candidates are
     ws.save()
     return report
+
+
+def _mark_near(records: list[dict], pack) -> None:
+    """Each question's `near_of`: the first earlier question, across every import, worded almost as it is (a Jaccard of
+    word 3-grams at NEAR_DUPLICATE_JACCARD or more) without being its exact duplicate, which is `dup_of`'s."""
+    order = {record["id"]: n for n, record in enumerate(records)}
+    folded = {record["id"]: pack.fold(record["question"]["text"]) for record in records}
+    earlier: dict[str, str] = {}
+    for a, b in near_pairs({record["id"]: record["question"]["text"] for record in records}, pack.fold):
+        if folded[a] == folded[b]:
+            continue
+        first, later = sorted((a, b), key=order.__getitem__)
+        if later not in earlier or order[first] < order[earlier[later]]:
+            earlier[later] = first
+    for record in records:
+        record["near_of"] = earlier.get(record["id"])
 
 
 def _summary(ws: Workspace, records: list[dict]) -> str:
@@ -210,8 +236,10 @@ def _summary(ws: Workspace, records: list[dict]) -> str:
               f"Questions: {len(records)}, {sum(r['dup_of'] is None for r in records)} once each after folding. "
               f"Clean: {sum('clean' in r['flags'] for r in records)}; typed without accents: "
               f"{sum('unaccented' in r['flags'] for r in records)}.",
+              f"Near-duplicates: {sum(r.get('near_of') is not None for r in records)} (worded almost as an earlier "
+              "question: sample leaves them out, and split keeps each with it).",
               "Answered: " + (f"{min(dated)} to {max(dated)}" if dated else "no dates") +
-              f"; labellers: {len({r['labeller'] for r in records if r['labeller']})} (as ext-n ids).",
+              f"; answered by: {len({r['answered_by'] for r in records if r.get('answered_by')})} people (as ext-n ids).",
               "Masked: " + (", ".join(f"{kind} {n}" for kind, n in sorted(masks.items())) or "nothing") + ".",
               "Topics: " + (", ".join(f"{topic} {n}" for topic, n in topics.most_common(20)) or "none") + ".",
               "", "Next: `sai-evalset list <set> --kind question` pages them, and `sample` drafts cases from them.", ""]

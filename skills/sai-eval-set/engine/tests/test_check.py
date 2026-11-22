@@ -2,7 +2,6 @@
 coverage and time, with what is still owed. Every set here is synthetic; the laws are made up (…/2099)."""
 
 import json
-import os
 import shutil
 from datetime import date
 
@@ -13,26 +12,11 @@ from sai_evalset.check import _coverage, check
 from sai_evalset.mine import mine
 from sai_evalset.workspace import Workspace
 
+from tests.flows import ENV, STATUS, TODAY, make_set, split_set
 from tests.legal import PLANTED, leaked, legal_trace
 from tests.plans import plan_data, qa_draft, with_expected
 from tests.traces import cli
 
-TODAY = date(2099, 6, 1)
-ENV = {**os.environ, "SAI_TODAY": "2099-06-01"}
-STATUS = ("id,version_from,effective_from,effective_to,status,replaced_by\n"
-          "31/2099/QH99,2099-01-01,2099-01-01,,in_force,\n"
-          "05/2090/QH90,2090-01-01,2090-07-01,2095-01-01,repealed,31/2099/QH99\n")
-
-
-def make_set(tmp_path, cases, *, status=STATUS, **plan_changes):
-    ws = Workspace.create(tmp_path / "set", pack="vn-legal", label="Synthetic", seed=7, today=TODAY)
-    (ws.root / "plan.yaml").write_text(yaml.safe_dump(plan_data(**plan_changes), allow_unicode=True), encoding="utf-8")
-    (ws.root / "cases" / "qa.yaml").write_text(yaml.safe_dump(cases, allow_unicode=True, sort_keys=False),
-                                               encoding="utf-8")
-    if status is not None:
-        (tmp_path / "status.csv").write_text(status, encoding="utf-8")
-        assert cli("inputs", ws.root, tmp_path / "status.csv", "--kind", "status", env=ENV).returncode == 0
-    return Workspace.open(ws.root)
 
 
 def rules(result, severity=None):
@@ -43,13 +27,18 @@ def numbered(n, **changes):
     return [qa_draft(case_id=f"qa-land-{i:04d}", question=f"Câu hỏi số {i} về đất đai?", **changes) for i in range(n)]
 
 
+NO_VARIANTS = {"reported": [], "tracked": ["colloquial"]}      # the engine's unaccented variants would double each count
+ALL_TEST = {"dev": 0.0, "test": 1.0, "holdout": 0.0}            # the pack's rules are errors in test, warnings before
+
+
 def test_check_lists_what_is_owed(tmp_path):
-    ws = make_set(tmp_path, numbered(10))
+    ws = make_set(tmp_path, numbered(10), slices=NO_VARIANTS)
     result = check(ws, today=TODAY)
     assert rules(result, "error") == ["COV-below-min"]
     assert any(line.startswith("qa-test: 0/62 eligible, 10 drafted") for line in result.owed)
     assert result.coverage[0] == {"target": "qa-test", "facet": None, "kind": "qa", "split": "test", "min": 62,   # ten
-                                  "target_n": 100, "drafted": 10, "eligible": 0, "required_n": 620}   # on one article
+                                  "target_n": 100, "drafted": 10, "in_split": 0, "eligible": 0,             # on one
+                                  "eligible_clusters": 0, "required_n": 620}                              # article
 
 
 def test_needs_counts_the_clusters_as_cov_plan_n_does(tmp_path):
@@ -65,7 +54,8 @@ def test_check_json_shape_and_exit_codes(tmp_path):
     run = cli("check", ws.root, env=ENV)
     data = json.loads((ws.root / "check.json").read_text(encoding="utf-8"))
     assert run.returncode == 1 and data["errors"] == len([p for p in data["problems"] if p["severity"] == "error"])
-    assert set(data) == {"checked", "engine", "errors", "warnings", "problems", "coverage", "owed", "largest_cluster"}
+    assert set(data) == {"checked", "engine", "errors", "warnings", "problems", "coverage", "owed", "largest_cluster",
+                         "splits", "by_split", "eligible", "agreement"}
     assert run.stdout.splitlines()[-1].startswith("check: ")
 
 
@@ -82,7 +72,7 @@ def test_integrity(tmp_path):
 
 def test_cases_from_one_session_cluster_together(tmp_path):
     """Two turns of one conversation aren't independent cases: they share a cluster, and each keeps its candidate."""
-    ws = make_set(tmp_path, [])
+    ws = make_set(tmp_path, [], slices=NO_VARIANTS)
     asked = ["Thủ tục tách thửa?", "Đất nông nghiệp chuyển mục đích?"]
     traces = [legal_trace(trace_id=f"z-{k}", session="session-z", user=asked[k], answer="Đáp.",
                           history=[(asked[0], "Đáp.")] if k else ()) for k in range(2)]
@@ -178,7 +168,7 @@ def test_negative_rules(tmp_path):
     form = with_expected(qa_draft(case_id="form", negative="form_number", question="Mẫu số 01 điền sao?"),
                          behavior="abstain", evidence={}, reference_answer=None, rubric=[])
     mixed = qa_draft(case_id="mixed", negative="held_unheld")
-    result = check(make_set(tmp_path, [held, form, mixed]), today=TODAY)
+    result = check(split_set(tmp_path, [held, form, mixed], status=STATUS, splits=ALL_TEST), today=TODAY)
     assert {"VN-fake-doc-held", "VN-held-unheld-behavior"} <= set(rules(result, "error"))
     assert {"VN-form-number-abstain", "VN-fake-doc-ascii"} <= set(rules(result, "warning"))
 
@@ -188,7 +178,7 @@ def test_repealed_and_held_ascii_negatives(tmp_path):
                              premise="outdated")
     held_ascii = with_expected(qa_draft(case_id="ascii", negative="held_ascii", question="Luat 31/2099/QH99 noi gi?"),
                                behavior="abstain", evidence={"forbidden": []}, reference_answer=None, rubric=[])
-    result = check(make_set(tmp_path, [repealed, held_ascii]), today=TODAY)
+    result = check(split_set(tmp_path, [repealed, held_ascii], status=STATUS, splits=ALL_TEST), today=TODAY)
     assert {"VN-repealed-not-ended", "VN-held-ascii-behavior"} <= set(rules(result, "error"))
 
 
@@ -223,7 +213,8 @@ def test_an_old_status_table_and_a_case_judged_after_it(tmp_path):
 
 def test_coverage_between_min_and_target(tmp_path):
     plan, _ = make_set(tmp_path, []).plan()
-    rows, problems, _ = _coverage(plan, [{"kind": "qa", "split": "test", "eligible": True}] * 70, 1.0)
+    rows, problems, _ = _coverage(plan, [{"case_id": f"qa-{n}", "kind": "qa", "split": "test", "eligible": True}
+                                         for n in range(70)], 1.0)
     assert {p.rule for p in problems if p.where == "qa-test"} == {"COV-below-target"} and rows[0]["eligible"] == 70
 
 
@@ -236,7 +227,7 @@ def test_a_reference_the_generic_pack_cant_read(tmp_path):
 
 
 def test_cluster_large_and_plan_n(tmp_path):
-    result = check(make_set(tmp_path, numbered(12)), today=TODAY)       # all twelve require 31/2099/QH99#d7.k1
+    result = check(make_set(tmp_path, numbered(12), slices=NO_VARIANTS), today=TODAY)   # all twelve require …#d7.k1
     assert "ISO-cluster-large" in rules(result, "warning") and result.largest_cluster == (12, 12)
     assert "COV-plan-n" in rules(result, "warning")
 
@@ -257,3 +248,19 @@ def test_check_is_deterministic(tmp_path):
     before = (ws.root / "check.json").read_bytes()
     check(Workspace.open(ws.root), today=TODAY)
     assert (ws.root / "check.json").read_bytes() == before
+
+
+def test_check_counts_each_split_by_kind_and_cluster(tmp_path):
+    """What an agent needs to judge a pilot comes from check, never from build/ or splits.json: the cases each target
+    has drafted in its own split, and each split's cases by kind with their clusters."""
+    ws = split_set(tmp_path, numbered(4) + [qa_draft(case_id="qa-traffic-0001", question="Vượt đèn đỏ phạt bao nhiêu?",
+                                                     expected={"behavior": "answer", "evidence": {
+                                                         "required": ["15/2099/NĐ-CP#d5.k2.a"]}})],
+                   splits=ALL_TEST)
+    result = check(Workspace.open(ws.root), today=TODAY)
+    assert result.coverage[0]["drafted"] == 5 and result.coverage[0]["in_split"] == 5
+    data = json.loads((ws.root / "check.json").read_text(encoding="utf-8"))
+    assert data["by_split"]["test"] == {"cases": 5, "clusters": 2, "kinds": {"qa": 5}}
+    assert data["by_split"]["dev"] == {"cases": 0, "clusters": 0, "kinds": {}}
+    run = cli("check", ws.root, env=ENV)
+    assert "test: 5 cases in 2 clusters (qa 5)" in run.stdout and "| in split |" in run.stdout

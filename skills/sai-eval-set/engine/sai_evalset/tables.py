@@ -58,15 +58,17 @@ def cell_text(value: object) -> str | None:
 
 
 def _headers(raw: list[object]) -> list[str]:
+    """The row's names, each once: a name repeated takes " (n)", the smallest n ≥ 2 no other header of the row has."""
+    names = [cell_text(value) or f"column {n}" for n, value in enumerate(raw, 1)]
+    taken = set(names)
     headers: list[str] = []
-    seen: dict[str, int] = {}
-    for n, value in enumerate(raw, 1):
-        name = cell_text(value) or f"column {n}"
-        if name in seen:
-            seen[name] += 1
-            name = f"{name} ({seen[name]})"
-        else:
-            seen[name] = 1
+    for name in names:
+        if name in headers:
+            n = 2
+            while f"{name} ({n})" in taken:
+                n += 1
+            name = f"{name} ({n})"
+            taken.add(name)
         headers.append(name)
     return headers
 

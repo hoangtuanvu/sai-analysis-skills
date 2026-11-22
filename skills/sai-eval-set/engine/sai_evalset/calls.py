@@ -55,9 +55,35 @@ def _block_text(blocks: list) -> str:
             parts.append(block)
         elif isinstance(block, dict) and isinstance(block.get("text"), str):
             parts.append(block["text"])
-        elif isinstance(block, dict) and block.get("type") not in IMAGE_BLOCKS:
+        elif isinstance(block, dict) and block.get("type") not in IMAGE_BLOCKS and block.get("type") not in TOOL_BLOCKS:
             parts.append(json.dumps(block, ensure_ascii=False))
     return "\n".join(parts)
+
+
+TOOL_BLOCKS = ("tool_use", "tool_result")    # Anthropic's: read as tool calls and tool messages (sai-evalset)
+
+
+def _tool_uses(content) -> tuple[list[tuple[str, str]], list[str | None]]:
+    """The (name, arguments) and ids of the tool_use blocks in an Anthropic content list. (sai-evalset)"""
+    uses = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"] if isinstance(content, list) else []
+    return ([(str(b.get("name") or "?"), json.dumps(b.get("input", {}), ensure_ascii=False)) for b in uses],
+            [b.get("id") for b in uses])
+
+
+def _messages(raw) -> list[Msg]:
+    """A raw message as messages: a user message holding only tool_result blocks (Anthropic's shape) is one tool message
+    per block, answering its tool_use_id. (sai-evalset)"""
+    content = raw.get("content") if isinstance(raw, dict) else None
+    if (isinstance(raw, dict) and str(raw.get("role") or "").lower() == "user" and isinstance(content, list) and content
+            and all(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)):
+        found = []
+        for block in content:
+            inner = block.get("content")
+            text = inner if isinstance(inner, str) else _block_text(inner) if isinstance(inner, list) else ""
+            found.append(Msg("tool", text, "blocks", call_id=block.get("tool_use_id"), escapes=len(ESCAPE.findall(text))))
+        return found
+    msg = _message(raw)
+    return [msg] if msg is not None else []
 
 
 def _stringified_blocks(text: str) -> str | None:
@@ -132,6 +158,8 @@ def _message(raw) -> Msg | None:
     calls = raw.get("tool_calls") or (raw.get("additional_kwargs") or {}).get("tool_calls")
     msg.tool_calls = tool_calls_in(calls)
     msg.tool_call_ids = [item.get("id") for item in _call_items(calls)]
+    if not msg.tool_calls:
+        msg.tool_calls, msg.tool_call_ids = _tool_uses(content)
     msg.call_id = raw.get("tool_call_id")
     msg.name = raw.get("name")
     msg.escapes = len(ESCAPE.findall(msg.text))
@@ -162,7 +190,7 @@ def _located(gen_input) -> tuple[list[tuple[str | None, object, Msg]], list]:
         value, base = value[0], _step(base, "0")
     if not isinstance(value, list):
         return [], tools
-    return [(_step(base, i), raw, msg) for i, raw in enumerate(value) if (msg := _message(raw)) is not None], tools
+    return [(_step(base, i), raw, msg) for i, raw in enumerate(value) for msg in _messages(raw)], tools
 
 
 def content_path(raw, path: str | None) -> str | None:
@@ -314,6 +342,8 @@ def output_text(out) -> tuple[list[tuple[str, str]], str]:
         return [], ""
     calls = tool_calls_in(out.get("tool_calls") or (out.get("additional_kwargs") or {}).get("tool_calls"))
     content = out.get("content")
+    if not calls:
+        calls = _tool_uses(content)[0]
     text = content if isinstance(content, str) else _block_text(content) if isinstance(content, list) else ""
     return calls, text
 

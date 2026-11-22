@@ -69,6 +69,25 @@ def test_required_n_for_conversation_targets_is_paired():
     assert problems == [] and required_n(plan, plan.targets[0]) == 116
 
 
+def test_conversation_and_derived_targets():
+    def read(*targets):
+        return validate_plan(plan_data(kinds=["qa", "retrieval", "conversation"], targets=list(targets)), pack=VN)
+
+    conv = {"id": "conv", "kind": "conversation", "split": "test", "min": 120, "target": 150}
+    qa = {"id": "qa", "kind": "qa", "split": "test", "min": 62, "target": 100}
+    ret = {"id": "ret", "kind": "retrieval", "split": "test", "min": 62, "target": 80}
+    plan, problems = read({**conv, "k": 4}, {**conv, "id": "conv-5"}, qa)
+    assert problems == [] and [t.k for t in plan.targets] == [4, 5, None]
+    plan, problems = read({**ret, "derive_from": "qa"}, qa)
+    assert problems == [] and plan.targets[0].derive_from == "qa"
+    for bad in ({**conv, "k": 1}, {**conv, "k": 51}, {**conv, "k": True}, {**qa, "k": 4},
+                {**ret, "derive_from": "x"}, {**qa, "derive_from": "qa"}):
+        plan, problems = read(bad, qa)
+        assert plan is None and "PLN-bad-value" in rules(problems), bad
+    no_qa = validate_plan(plan_data(kinds=["retrieval"], targets=[{**ret, "derive_from": "qa"}]), pack=VN)
+    assert no_qa[0] is None and "PLN-bad-value" in rules(no_qa[1])    # nothing to derive from
+
+
 @pytest.mark.parametrize("change", [
     {"splits": {"dev": 0.5, "test": 0.3, "holdout": 0.1}},
     {"labelling": {"labellers": [{"id": "Nguyen", "role": "expert"}]}},
@@ -89,3 +108,31 @@ def test_vn_needs_as_of_generic_does_not():
     del data["as_of"]
     assert rules(validate_plan(data, pack=VN)[1]) == ["PLN-missing"]
     assert validate_plan(data, pack=GENERIC)[1] == []
+
+
+@pytest.mark.parametrize("path", [("labelling", "agreement", "behaviour"), ("labelling", "agreement", "behavior",
+                                   "kappa"), ("labelling", "agreement", "evidence", "jacard_min"),
+                                  ("refresh", "max_age_day"), ("labelling", "double_shares"), ("splits", "sed"),
+                                  ("stats", "confidance"), ("agent", "tool"), ("users", "persona"),
+                                  ("slices", "report"), ("evidence", "id_patern"), ("privacy", "max_chars"),
+                                  ("uses", "intend")])
+def test_a_misspelt_field_in_a_section_is_named(path):
+    """A typo inside a section would leave its default in force unnoticed: each one is an unknown field."""
+    data = plan_data()
+    holder = data
+    for key in path[:-1]:
+        holder = holder.setdefault(key, {})
+    holder[path[-1]] = 0.5
+    plan, problems = validate_plan(data, pack=VN)
+    assert plan is None and [p.where for p in problems if p.message.startswith("unknown field")] == \
+        [f"plan.yaml {'.'.join(path)}"], problems
+
+
+def test_the_documented_fields_are_known():
+    data = plan_data()
+    data["splits"]["holdout_custody"] = "the QA lead keeps the holdout's files"
+    data["splits"]["cluster_by"] = "primary_article"
+    data["labelling"]["agreement"] = {"behavior": {"kappa_min": 0.7}, "evidence": {"jaccard_min": 0.8}}
+    data["refresh"] = {"max_age_days": 365, "status_max_age_days": 30}
+    data["uses"] = {"intended": ["release gating"], "not_for": ["training"]}
+    assert validate_plan(data, pack=VN)[1] == []

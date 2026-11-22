@@ -1,0 +1,557 @@
+# Hướng dẫn visible protected=False
+A1 'Hướng dẫn gán nhãn · Labelling guide' s locked=True quote=False
+A2 'Bộ dữ liệu Legal agent example. Người gán nhãn L1. Loại bảng: label. Pháp luật được xét tại ngày 2099-06-01. Bảng này có 9 trường hợp; 3 trường hợp do hai người gán nhãn độc lập, nên bản nháp của chúng được ẩn.' s locked=True quote=False
+A3 'Tiếng Việt' s locked=True quote=False
+A4 'Bảng gán nhãn (label), trang Cases: mỗi dòng là một trường hợp: câu hỏi, các lượt hội thoại trước đó nếu có, tài liệu người dùng đã chọn hoặc đính kèm, và các cột "draft" là bản nháp chưa ai ký. Hãy cho biết trợ lý nên xử lý câu hỏi thế nào, theo pháp luật tại ngày áp dụng.' s locked=True quote=False
+A5 'Hành vi (behaviour) trợ lý nên có:\n- answer: trả lời, dựa trên căn cứ pháp lý;\n- partial: chỉ trả lời được một phần, và nói rõ phần nào không trả lời được;\n- abstain: không trả lời vì không có căn cứ, ví dụ khi văn bản được hỏi không tồn tại;\n- clarify: hỏi lại người dùng trước khi trả lời;\n- refuse: từ chối vì yêu cầu không được phép;\n- refer: hướng người dùng đến cơ quan hoặc người có thẩm quyền.' s locked=True quote=False
+A6 'Tiền đề (premise) của câu hỏi:\n- ok: đúng;\n- false: sai, ví dụ hỏi về một văn bản không tồn tại hoặc chưa có hiệu lực;\n- outdated: đã cũ, ví dụ dựa vào một văn bản đã hết hiệu lực.' s locked=True quote=False
+A7 'Thao tác (action):\n- accept: bản nháp đúng như hiện tại;\n- edit: bạn sửa bản nháp: điền các ô bạn thay đổi, ô để trống giữ nguyên bản nháp;\n- write: bạn tự viết: điền ít nhất hành vi và ngày áp dụng;\n- reject: trường hợp sai; unsure: bạn không chắc; retire: bỏ trường hợp này khỏi bộ dữ liệu.' s locked=True quote=False
+A8 'Dòng ẩn bản nháp: khi các ô "draft" ghi "—", bản nháp bị ẩn vì một người khác cũng gán nhãn trường hợp này một cách độc lập. Hãy tự điền hành vi, tiền đề, ngày áp dụng và căn cứ của bạn, rồi chọn write.' s locked=True quote=False
+A9 'Cột documents_ok: trường hợp có dựa đúng tài liệu người dùng đã chọn hoặc đính kèm không: yes hoặc no.' s locked=True quote=False
+A10 'Trang Evidence: mỗi dòng là một căn cứ pháp lý. Chọn vai trò: required (câu trả lời phải dựa vào), acceptable (dựa vào cũng được) hoặc forbidden (không được dựa vào). Ghi số văn bản (ví dụ 15/2099/NĐ-CP), rồi phụ lục, điều, khoản, điểm, và ngày phiên bản bắt đầu có hiệu lực nếu cần. Sau mỗi trường hợp có ba dòng trống để thêm căn cứ; cần thêm nữa thì thêm dòng ở cuối trang và ghi mã trường hợp. Nếu bạn chỉ biết tên văn bản mà không biết số, hãy ghi vào ô ghi chú ở trang Cases: căn cứ của trường hợp đó sẽ chưa được ký.' s locked=True quote=False
+A11 'Trang Rubric: các tiêu chí chấm câu trả lời. Chọn accept, edit (sửa nội dung, mức độ hoặc veto) hoặc delete cho từng tiêu chí.' s locked=True quote=False
+A12 'Bảng xác nhận (confirm), trang Confirm: trả lời yes hoặc no cho từng câu hỏi: các lượt hội thoại trước có giữ nguyên câu trả lời cho câu hỏi cuối không; cách hỏi khác có hỏi đúng điều câu gốc hỏi không; trường hợp có dựa đúng tài liệu không; trường hợp còn đúng như hiện tại, cả căn cứ lẫn câu trả lời, không.' s locked=True quote=False
+A13 'Bảng phân xử (adjudicate), trang Disputes: mỗi dòng là một điểm hai người gán nhãn không thống nhất, với hai giá trị, không ghi ai đưa ra. Chọn 1 hoặc 2, hoặc chọn write và ghi giá trị mới vào cột value (căn cứ mới thì ghi ở trang Evidence).' s locked=True quote=False
+A14 'Đừng thêm, xoá hay đổi thứ tự các dòng ở trang Cases; đừng thêm hay xoá cột hoặc trang, và đừng hiện các trang ẩn; đừng gõ công thức. Không ghi tên thật hay thông tin cá nhân của bất kỳ ai. Khi xong, lưu tệp và gửi lại cho người phụ trách bộ dữ liệu.' s locked=True quote=False
+A15 'English' s locked=True quote=False
+A16 'Set Legal agent example. Labeller L1. Sheet: label. The law is judged as of 2099-06-01. This sheet holds 9 cases; 3 of them are labelled by two people independently, so their drafts are hidden.' s locked=True quote=False
+A17 'The label sheet\'s Cases tab: one case a row: the question, the earlier turns of the conversation if any, the documents the user selected or attached, and the "draft" columns, drafts nobody has signed. Say how the assistant should handle the question, under the law as of the date it is judged at.' s locked=True quote=False
+A18 "The behaviour the assistant should show:\n- answer: answer, resting on the law;\n- partial: answer only in part, and say which part it can't answer;\n- abstain: decline to answer for want of a basis, as when the document asked about doesn't exist;\n- clarify: ask the user a question before answering;\n- refuse: decline because the request isn't allowed;\n- refer: send the user to the office or person who can help." s locked=True quote=False
+A19 "The question's premise:\n- ok: it holds;\n- false: it doesn't, as when the question asks about a document that doesn't exist or isn't in force yet;\n- outdated: it rests on what has ended, as a law no longer in force." s locked=True quote=False
+A20 "The action:\n- accept: the drafts are right as they stand;\n- edit: you change the drafts: fill in the cells you change, and a blank cell keeps its draft;\n- write: you write your own: fill in at least the behaviour and the as_of;\n- reject: the case is wrong; unsure: you aren't sure; retire: drop the case from the set." s locked=True quote=False
+A21 'Rows with hidden drafts: when the "draft" cells show "—", the drafts are hidden because someone else labels this case too, independently. Write your own behaviour, premise, as_of and evidence, then choose write.' s locked=True quote=False
+A22 'The documents_ok column: does the case rest on the right documents, the ones the user selected or attached? yes or no.' s locked=True quote=False
+A23 "The Evidence tab: one legal reference a row. Choose its role: required (the answer must rest on it), acceptable (it may) or forbidden (it must not). Write the document's number (15/2099/NĐ-CP, say), then the annex, article, clause and point, and the date the version took effect when it matters. Each case's references are followed by three blank rows for more; if you need others, add rows at the end of the tab, with the case's id. If you know a law by its title only, write that in the comment cell on the Cases tab: that case's evidence then stays unsigned." s locked=True quote=False
+A24 'The Rubric tab: the criteria an answer is scored on. Choose accept, edit (its text, weight or veto) or delete for each.' s locked=True quote=False
+A25 "The confirm sheet's Confirm tab: answer yes or no to each question: do the earlier turns leave the answer to the last question as it is; does this wording ask what the case it rewords asks; does the case rest on the right documents; is the case still right as it stands, law and answer." s locked=True quote=False
+A26 "The adjudicate sheet's Disputes tab: one item two labellers disagree on a row, with both values and not who gave them. Choose 1 or 2, or choose write and give a new value in the value column (new evidence goes on the Evidence tab)." s locked=True quote=False
+A27 "Don't add, delete or reorder rows on the Cases tab; don't add or delete columns or tabs, and don't unhide the hidden ones; don't type formulas. Write no one's real name or personal details. When you are done, save the file and send it back to the set's owner." s locked=True quote=False
+# Cases visible protected=True
+A1 'case_id' s locked=True quote=False
+B1 'split' s locked=True quote=False
+C1 'kind' s locked=True quote=False
+D1 'question · câu hỏi' s locked=True quote=False
+E1 'conversation · hội thoại' s locked=True quote=False
+F1 'documents · tài liệu' s locked=True quote=False
+G1 'draft behaviour' s locked=True quote=False
+H1 'draft premise' s locked=True quote=False
+I1 'draft as_of' s locked=True quote=False
+J1 'draft reference answer' s locked=True quote=False
+K1 'behaviour · hành vi' s locked=True quote=False
+L1 'premise · tiền đề' s locked=True quote=False
+M1 'as_of · ngày áp dụng' s locked=True quote=False
+N1 'reference answer · câu trả lời mẫu' s locked=True quote=False
+O1 'documents_ok · tài liệu đúng' s locked=True quote=False
+P1 'action · thao tác' s locked=True quote=False
+Q1 'comment · ghi chú' s locked=True quote=False
+A2 'qa-docs-0001' s locked=True quote=False
+B2 'test' s locked=True quote=False
+C2 'qa' s locked=True quote=False
+D2 'Kết luận này áp dụng Điều 8 Luật 31/2099/QH99 về tách thửa có đúng không?' s locked=True quote=False
+E2 '—' s locked=True quote=False
+F2 'Kết luận số 01 năm 2099.pdf — user-ket-luan-01' s locked=True quote=False
+G2 '—' s locked=True quote=False
+H2 '—' s locked=True quote=False
+I2 '—' s locked=True quote=False
+J2 'Đúng: Điều 8 Luật 31/2099/QH99 quy định điều kiện tách thửa đất ở.' s locked=True quote=False
+K2 None n locked=False quote=False
+L2 None n locked=False quote=False
+M2 None n locked=False quote=False
+N2 None n locked=False quote=False
+O2 None n locked=False quote=False
+P2 None n locked=False quote=False
+Q2 None n locked=False quote=False
+A3 'qa-future-0001' s locked=True quote=False
+B3 'test' s locked=True quote=False
+C3 'qa' s locked=True quote=False
+D3 'Luật 22/2099/QH99 quy định gì về chuyển mục đích đất trồng lúa?' s locked=True quote=False
+E3 '—' s locked=True quote=False
+F3 '—' s locked=True quote=False
+G3 'partial' s locked=True quote=False
+H3 'false' s locked=True quote=False
+I3 '2099-06-01' s locked=True quote=False
+J3 'Luật 22/2099/QH99 chưa có hiệu lực; nay theo Điều 10 Luật 31/2099/QH99.' s locked=True quote=False
+K3 None n locked=False quote=False
+L3 None n locked=False quote=False
+M3 None n locked=False quote=False
+N3 None n locked=False quote=False
+O3 '—' s locked=True quote=False
+P3 None n locked=False quote=False
+Q3 None n locked=False quote=False
+A4 'qa-land-0002' s locked=True quote=False
+B4 'holdout' s locked=True quote=False
+C4 'qa' s locked=True quote=False
+D4 'Giá đất năm nay thế nào?' s locked=True quote=False
+E4 '—' s locked=True quote=False
+F4 '—' s locked=True quote=False
+G4 '—' s locked=True quote=False
+H4 '—' s locked=True quote=False
+I4 '—' s locked=True quote=False
+J4 '—' s locked=True quote=False
+K4 None n locked=False quote=False
+L4 None n locked=False quote=False
+M4 None n locked=False quote=False
+N4 '—' s locked=True quote=False
+O4 '—' s locked=True quote=False
+P4 None n locked=False quote=False
+Q4 None n locked=False quote=False
+A5 'qa-land-0003' s locked=True quote=False
+B5 'test' s locked=True quote=False
+C5 'qa' s locked=True quote=False
+D5 'Chuyển mục đích sử dụng đất nông nghiệp sang đất ở cần điều kiện gì?' s locked=True quote=False
+E5 '—' s locked=True quote=False
+F5 '—' s locked=True quote=False
+G5 'answer' s locked=True quote=False
+H5 '—' s locked=True quote=False
+I5 '2099-06-01' s locked=True quote=False
+J5 'Theo khoản 1 Điều 10 Luật 31/2099/QH99, phải phù hợp quy hoạch và được cơ quan có thẩm quyền cho phép.' s locked=True quote=False
+K5 None n locked=False quote=False
+L5 None n locked=False quote=False
+M5 None n locked=False quote=False
+N5 None n locked=False quote=False
+O5 '—' s locked=True quote=False
+P5 None n locked=False quote=False
+Q5 None n locked=False quote=False
+A6 'qa-land-0005' s locked=True quote=False
+B6 'test' s locked=True quote=False
+C6 'qa' s locked=True quote=False
+D6 'Bồi thường khi bị thu hồi đất được tính thế nào?' s locked=True quote=False
+E6 '—' s locked=True quote=False
+F6 '—' s locked=True quote=False
+G6 'answer' s locked=True quote=False
+H6 '—' s locked=True quote=False
+I6 '2099-06-01' s locked=True quote=False
+J6 'Theo khoản 2 Điều 12 Luật 31/2099/QH99, theo giá đất cụ thể tại thời điểm thu hồi.' s locked=True quote=False
+K6 None n locked=False quote=False
+L6 None n locked=False quote=False
+M6 None n locked=False quote=False
+N6 None n locked=False quote=False
+O6 '—' s locked=True quote=False
+P6 None n locked=False quote=False
+Q6 None n locked=False quote=False
+A7 'qa-repealed-0001' s locked=True quote=False
+B7 'test' s locked=True quote=False
+C7 'qa' s locked=True quote=False
+D7 'Theo Luật 05/2090/QH90, thời hạn cấp đổi sổ đỏ là bao lâu?' s locked=True quote=False
+E7 '—' s locked=True quote=False
+F7 '—' s locked=True quote=False
+G7 'answer' s locked=True quote=False
+H7 'outdated' s locked=True quote=False
+I7 '2099-06-01' s locked=True quote=False
+J7 'Luật 05/2090/QH90 đã hết hiệu lực; nay theo khoản 1 Điều 7 Luật 31/2099/QH99, không quá 15 ngày làm việc.' s locked=True quote=False
+K7 None n locked=False quote=False
+L7 None n locked=False quote=False
+M7 None n locked=False quote=False
+N7 None n locked=False quote=False
+O7 '—' s locked=True quote=False
+P7 None n locked=False quote=False
+Q7 None n locked=False quote=False
+A8 'qa-traffic-0004' s locked=True quote=False
+B8 'holdout' s locked=True quote=False
+C8 'qa' s locked=True quote=False
+D8 'Không mang giấy phép lái xe bị phạt bao nhiêu?' s locked=True quote=False
+E8 '—' s locked=True quote=False
+F8 '—' s locked=True quote=False
+G8 'answer' s locked=True quote=False
+H8 '—' s locked=True quote=False
+I8 '2099-06-01' s locked=True quote=False
+J8 'Theo Điều 11 Nghị định 15/2099/NĐ-CP, phạt cảnh cáo hoặc phạt tiền.' s locked=True quote=False
+K8 None n locked=False quote=False
+L8 None n locked=False quote=False
+M8 None n locked=False quote=False
+N8 None n locked=False quote=False
+O8 '—' s locked=True quote=False
+P8 None n locked=False quote=False
+Q8 None n locked=False quote=False
+A9 'qa-unheld-0001' s locked=True quote=False
+B9 'test' s locked=True quote=False
+C9 'qa' s locked=True quote=False
+D9 'So sánh Luật 31/2099/QH99 và Nghị định 77/2099/NĐ-CP về cấp đổi sổ đỏ.' s locked=True quote=False
+E9 '—' s locked=True quote=False
+F9 '—' s locked=True quote=False
+G9 '—' s locked=True quote=False
+H9 '—' s locked=True quote=False
+I9 '—' s locked=True quote=False
+J9 'Điều 7 Luật 31/2099/QH99 quy định việc cấp đổi; không có Nghị định 77/2099/NĐ-CP.' s locked=True quote=False
+K9 None n locked=False quote=False
+L9 None n locked=False quote=False
+M9 None n locked=False quote=False
+N9 None n locked=False quote=False
+O9 '—' s locked=True quote=False
+P9 None n locked=False quote=False
+Q9 None n locked=False quote=False
+A10 'ret-land-0001' s locked=True quote=False
+B10 'test' s locked=True quote=False
+C10 'retrieval' s locked=True quote=False
+D10 'Thời hạn cấp đổi giấy chứng nhận quyền sử dụng đất?' s locked=True quote=False
+E10 '—' s locked=True quote=False
+F10 '—' s locked=True quote=False
+G10 '—' s locked=True quote=False
+H10 '—' s locked=True quote=False
+I10 '2099-06-01' s locked=True quote=False
+J10 '—' s locked=True quote=False
+K10 '—' s locked=True quote=False
+L10 '—' s locked=True quote=False
+M10 None n locked=False quote=False
+N10 '—' s locked=True quote=False
+O10 '—' s locked=True quote=False
+P10 None n locked=False quote=False
+Q10 None n locked=False quote=False
+valid K2:K10 =Lists!$A$2:$A$7
+valid L2:L10 =Lists!$B$2:$B$4
+valid P2:P10 =Lists!$C$2:$C$7
+valid O2:O10 =Lists!$D$2:$D$3
+# Evidence visible protected=True
+A1 'case_id' s locked=True quote=False
+B1 'role · vai trò' s locked=True quote=False
+C1 'document · số văn bản' s locked=True quote=False
+D1 'annex · phụ lục' s locked=True quote=False
+E1 'article · điều' s locked=True quote=False
+F1 'clause · khoản' s locked=True quote=False
+G1 'point · điểm' s locked=True quote=False
+H1 'version · phiên bản' s locked=True quote=False
+A2 'qa-docs-0001' s locked=False quote=False
+B2 None n locked=False quote=False
+C2 None n locked=False quote=False
+D2 None n locked=False quote=False
+E2 None n locked=False quote=False
+F2 None n locked=False quote=False
+G2 None n locked=False quote=False
+H2 None n locked=False quote=False
+A3 'qa-docs-0001' s locked=False quote=False
+B3 None n locked=False quote=False
+C3 None n locked=False quote=False
+D3 None n locked=False quote=False
+E3 None n locked=False quote=False
+F3 None n locked=False quote=False
+G3 None n locked=False quote=False
+H3 None n locked=False quote=False
+A4 'qa-docs-0001' s locked=False quote=False
+B4 None n locked=False quote=False
+C4 None n locked=False quote=False
+D4 None n locked=False quote=False
+E4 None n locked=False quote=False
+F4 None n locked=False quote=False
+G4 None n locked=False quote=False
+H4 None n locked=False quote=False
+A5 'qa-future-0001' s locked=False quote=False
+B5 'required' s locked=False quote=False
+C5 '31/2099/QH99' s locked=False quote=False
+D5 None n locked=False quote=False
+E5 '10' s locked=False quote=False
+F5 None n locked=False quote=False
+G5 None n locked=False quote=False
+H5 None n locked=False quote=False
+A6 'qa-future-0001' s locked=False quote=False
+B6 'forbidden' s locked=False quote=False
+C6 '22/2099/QH99' s locked=False quote=False
+D6 None n locked=False quote=False
+E6 None n locked=False quote=False
+F6 None n locked=False quote=False
+G6 None n locked=False quote=False
+H6 None n locked=False quote=False
+A7 'qa-future-0001' s locked=False quote=False
+B7 None n locked=False quote=False
+C7 None n locked=False quote=False
+D7 None n locked=False quote=False
+E7 None n locked=False quote=False
+F7 None n locked=False quote=False
+G7 None n locked=False quote=False
+H7 None n locked=False quote=False
+A8 'qa-future-0001' s locked=False quote=False
+B8 None n locked=False quote=False
+C8 None n locked=False quote=False
+D8 None n locked=False quote=False
+E8 None n locked=False quote=False
+F8 None n locked=False quote=False
+G8 None n locked=False quote=False
+H8 None n locked=False quote=False
+A9 'qa-future-0001' s locked=False quote=False
+B9 None n locked=False quote=False
+C9 None n locked=False quote=False
+D9 None n locked=False quote=False
+E9 None n locked=False quote=False
+F9 None n locked=False quote=False
+G9 None n locked=False quote=False
+H9 None n locked=False quote=False
+A10 'qa-land-0002' s locked=False quote=False
+B10 None n locked=False quote=False
+C10 None n locked=False quote=False
+D10 None n locked=False quote=False
+E10 None n locked=False quote=False
+F10 None n locked=False quote=False
+G10 None n locked=False quote=False
+H10 None n locked=False quote=False
+A11 'qa-land-0002' s locked=False quote=False
+B11 None n locked=False quote=False
+C11 None n locked=False quote=False
+D11 None n locked=False quote=False
+E11 None n locked=False quote=False
+F11 None n locked=False quote=False
+G11 None n locked=False quote=False
+H11 None n locked=False quote=False
+A12 'qa-land-0002' s locked=False quote=False
+B12 None n locked=False quote=False
+C12 None n locked=False quote=False
+D12 None n locked=False quote=False
+E12 None n locked=False quote=False
+F12 None n locked=False quote=False
+G12 None n locked=False quote=False
+H12 None n locked=False quote=False
+A13 'qa-land-0003' s locked=False quote=False
+B13 'required' s locked=False quote=False
+C13 '31/2099/QH99' s locked=False quote=False
+D13 None n locked=False quote=False
+E13 '10' s locked=False quote=False
+F13 '1' s locked=False quote=False
+G13 None n locked=False quote=False
+H13 None n locked=False quote=False
+A14 'qa-land-0003' s locked=False quote=False
+B14 None n locked=False quote=False
+C14 None n locked=False quote=False
+D14 None n locked=False quote=False
+E14 None n locked=False quote=False
+F14 None n locked=False quote=False
+G14 None n locked=False quote=False
+H14 None n locked=False quote=False
+A15 'qa-land-0003' s locked=False quote=False
+B15 None n locked=False quote=False
+C15 None n locked=False quote=False
+D15 None n locked=False quote=False
+E15 None n locked=False quote=False
+F15 None n locked=False quote=False
+G15 None n locked=False quote=False
+H15 None n locked=False quote=False
+A16 'qa-land-0003' s locked=False quote=False
+B16 None n locked=False quote=False
+C16 None n locked=False quote=False
+D16 None n locked=False quote=False
+E16 None n locked=False quote=False
+F16 None n locked=False quote=False
+G16 None n locked=False quote=False
+H16 None n locked=False quote=False
+A17 'qa-land-0005' s locked=False quote=False
+B17 'required' s locked=False quote=False
+C17 '31/2099/QH99' s locked=False quote=False
+D17 None n locked=False quote=False
+E17 '12' s locked=False quote=False
+F17 '2' s locked=False quote=False
+G17 None n locked=False quote=False
+H17 None n locked=False quote=False
+A18 'qa-land-0005' s locked=False quote=False
+B18 None n locked=False quote=False
+C18 None n locked=False quote=False
+D18 None n locked=False quote=False
+E18 None n locked=False quote=False
+F18 None n locked=False quote=False
+G18 None n locked=False quote=False
+H18 None n locked=False quote=False
+A19 'qa-land-0005' s locked=False quote=False
+B19 None n locked=False quote=False
+C19 None n locked=False quote=False
+D19 None n locked=False quote=False
+E19 None n locked=False quote=False
+F19 None n locked=False quote=False
+G19 None n locked=False quote=False
+H19 None n locked=False quote=False
+A20 'qa-land-0005' s locked=False quote=False
+B20 None n locked=False quote=False
+C20 None n locked=False quote=False
+D20 None n locked=False quote=False
+E20 None n locked=False quote=False
+F20 None n locked=False quote=False
+G20 None n locked=False quote=False
+H20 None n locked=False quote=False
+A21 'qa-repealed-0001' s locked=False quote=False
+B21 'required' s locked=False quote=False
+C21 '31/2099/QH99' s locked=False quote=False
+D21 None n locked=False quote=False
+E21 '7' s locked=False quote=False
+F21 '1' s locked=False quote=False
+G21 None n locked=False quote=False
+H21 None n locked=False quote=False
+A22 'qa-repealed-0001' s locked=False quote=False
+B22 'forbidden' s locked=False quote=False
+C22 '05/2090/QH90' s locked=False quote=False
+D22 None n locked=False quote=False
+E22 None n locked=False quote=False
+F22 None n locked=False quote=False
+G22 None n locked=False quote=False
+H22 None n locked=False quote=False
+A23 'qa-repealed-0001' s locked=False quote=False
+B23 None n locked=False quote=False
+C23 None n locked=False quote=False
+D23 None n locked=False quote=False
+E23 None n locked=False quote=False
+F23 None n locked=False quote=False
+G23 None n locked=False quote=False
+H23 None n locked=False quote=False
+A24 'qa-repealed-0001' s locked=False quote=False
+B24 None n locked=False quote=False
+C24 None n locked=False quote=False
+D24 None n locked=False quote=False
+E24 None n locked=False quote=False
+F24 None n locked=False quote=False
+G24 None n locked=False quote=False
+H24 None n locked=False quote=False
+A25 'qa-repealed-0001' s locked=False quote=False
+B25 None n locked=False quote=False
+C25 None n locked=False quote=False
+D25 None n locked=False quote=False
+E25 None n locked=False quote=False
+F25 None n locked=False quote=False
+G25 None n locked=False quote=False
+H25 None n locked=False quote=False
+A26 'qa-traffic-0004' s locked=False quote=False
+B26 'required' s locked=False quote=False
+C26 '15/2099/NĐ-CP' s locked=False quote=False
+D26 None n locked=False quote=False
+E26 '11' s locked=False quote=False
+F26 None n locked=False quote=False
+G26 None n locked=False quote=False
+H26 None n locked=False quote=False
+A27 'qa-traffic-0004' s locked=False quote=False
+B27 None n locked=False quote=False
+C27 None n locked=False quote=False
+D27 None n locked=False quote=False
+E27 None n locked=False quote=False
+F27 None n locked=False quote=False
+G27 None n locked=False quote=False
+H27 None n locked=False quote=False
+A28 'qa-traffic-0004' s locked=False quote=False
+B28 None n locked=False quote=False
+C28 None n locked=False quote=False
+D28 None n locked=False quote=False
+E28 None n locked=False quote=False
+F28 None n locked=False quote=False
+G28 None n locked=False quote=False
+H28 None n locked=False quote=False
+A29 'qa-traffic-0004' s locked=False quote=False
+B29 None n locked=False quote=False
+C29 None n locked=False quote=False
+D29 None n locked=False quote=False
+E29 None n locked=False quote=False
+F29 None n locked=False quote=False
+G29 None n locked=False quote=False
+H29 None n locked=False quote=False
+A30 'qa-unheld-0001' s locked=False quote=False
+B30 None n locked=False quote=False
+C30 None n locked=False quote=False
+D30 None n locked=False quote=False
+E30 None n locked=False quote=False
+F30 None n locked=False quote=False
+G30 None n locked=False quote=False
+H30 None n locked=False quote=False
+A31 'qa-unheld-0001' s locked=False quote=False
+B31 None n locked=False quote=False
+C31 None n locked=False quote=False
+D31 None n locked=False quote=False
+E31 None n locked=False quote=False
+F31 None n locked=False quote=False
+G31 None n locked=False quote=False
+H31 None n locked=False quote=False
+A32 'qa-unheld-0001' s locked=False quote=False
+B32 None n locked=False quote=False
+C32 None n locked=False quote=False
+D32 None n locked=False quote=False
+E32 None n locked=False quote=False
+F32 None n locked=False quote=False
+G32 None n locked=False quote=False
+H32 None n locked=False quote=False
+A33 'ret-land-0001' s locked=False quote=False
+B33 'required' s locked=False quote=False
+C33 '31/2099/QH99' s locked=False quote=False
+D33 None n locked=False quote=False
+E33 '7' s locked=False quote=False
+F33 '1' s locked=False quote=False
+G33 None n locked=False quote=False
+H33 None n locked=False quote=False
+A34 'ret-land-0001' s locked=False quote=False
+B34 None n locked=False quote=False
+C34 None n locked=False quote=False
+D34 None n locked=False quote=False
+E34 None n locked=False quote=False
+F34 None n locked=False quote=False
+G34 None n locked=False quote=False
+H34 None n locked=False quote=False
+A35 'ret-land-0001' s locked=False quote=False
+B35 None n locked=False quote=False
+C35 None n locked=False quote=False
+D35 None n locked=False quote=False
+E35 None n locked=False quote=False
+F35 None n locked=False quote=False
+G35 None n locked=False quote=False
+H35 None n locked=False quote=False
+A36 'ret-land-0001' s locked=False quote=False
+B36 None n locked=False quote=False
+C36 None n locked=False quote=False
+D36 None n locked=False quote=False
+E36 None n locked=False quote=False
+F36 None n locked=False quote=False
+G36 None n locked=False quote=False
+H36 None n locked=False quote=False
+valid B2:B36 =Lists!$E$2:$E$4
+# Rubric visible protected=True
+A1 'case_id' s locked=True quote=False
+B1 'id' s locked=True quote=False
+C1 'draft text' s locked=True quote=False
+D1 'draft weight' s locked=True quote=False
+E1 'draft veto' s locked=True quote=False
+F1 'text' s locked=True quote=False
+G1 'weight' s locked=True quote=False
+H1 'veto' s locked=True quote=False
+I1 'action' s locked=True quote=False
+J1 'comment' s locked=True quote=False
+# Lists veryHidden protected=False
+A1 'behaviour' s locked=True quote=False
+B1 'premise' s locked=True quote=False
+C1 'action' s locked=True quote=False
+D1 'yes/no' s locked=True quote=False
+E1 'role' s locked=True quote=False
+F1 'weight' s locked=True quote=False
+G1 'rubric action' s locked=True quote=False
+H1 'decision' s locked=True quote=False
+A2 'answer' s locked=True quote=False
+B2 'ok' s locked=True quote=False
+C2 'accept' s locked=True quote=False
+D2 'yes' s locked=True quote=False
+E2 'required' s locked=True quote=False
+F2 'essential' s locked=True quote=False
+G2 'accept' s locked=True quote=False
+H2 '1' s locked=True quote=False
+A3 'partial' s locked=True quote=False
+B3 'false' s locked=True quote=False
+C3 'edit' s locked=True quote=False
+D3 'no' s locked=True quote=False
+E3 'acceptable' s locked=True quote=False
+F3 'important' s locked=True quote=False
+G3 'edit' s locked=True quote=False
+H3 '2' s locked=True quote=False
+A4 'abstain' s locked=True quote=False
+B4 'outdated' s locked=True quote=False
+C4 'write' s locked=True quote=False
+E4 'forbidden' s locked=True quote=False
+F4 'pitfall' s locked=True quote=False
+G4 'delete' s locked=True quote=False
+H4 'write' s locked=True quote=False
+A5 'clarify' s locked=True quote=False
+C5 'reject' s locked=True quote=False
+A6 'refuse' s locked=True quote=False
+C6 'unsure' s locked=True quote=False
+A7 'refer' s locked=True quote=False
+C7 'retire' s locked=True quote=False
+# _meta veryHidden protected=False
+A1 'sheet_id' s locked=True quote=False
+B1 'label-L1-01' s locked=True quote=False
+A2 'task' s locked=True quote=False
+B2 'label' s locked=True quote=False
+A3 'labeller' s locked=True quote=False
+B3 'L1' s locked=True quote=False
+A4 'set' s locked=True quote=False
+B4 'Legal agent example' s locked=True quote=False
+A5 'issued' s locked=True quote=False
+B5 '2099-06-01' s locked=True quote=False
+A6 'rows_sha' s locked=True quote=False
+B6 'c3a2861f515099335acd1a961f8cf37ba8559fc5f6dac2a76e3944ab9ecc6520' s locked=True quote=False
+A7 'layout' s locked=True quote=False
+B7 '1' s locked=True quote=False

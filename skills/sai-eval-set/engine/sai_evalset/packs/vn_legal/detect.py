@@ -106,9 +106,12 @@ def _format_class() -> str:
                          for a, b in ranges) + "]"
 
 
-_FORMAT = re.compile(_format_class())
+_FORMAT_CLASS = _format_class()
+_FORMAT = re.compile(_FORMAT_CLASS)
+_JOINING = re.compile(rf"(?<=[^\W\d_]){_FORMAT_CLASS}+(?=[^\W\d_])")    # between two letters: it splits a word
 
 
 def prepare(text: str) -> str:
-    """The text as the detectors read it: NFC, each invisible format character a space."""
-    return _FORMAT.sub(" ", unicodedata.normalize("NFC", text))
+    """The text as the detectors read it: NFC; an invisible format character between two letters dropped (it splits a
+    word, M8), any other made a space."""
+    return _FORMAT.sub(" ", _JOINING.sub("", unicodedata.normalize("NFC", text)))

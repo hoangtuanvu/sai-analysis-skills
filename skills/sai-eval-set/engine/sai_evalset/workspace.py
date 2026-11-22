@@ -36,7 +36,10 @@ PRIVACY_FILE = "privacy.yaml"
 PRIVACY_TEXT = """\
 # privacy.yaml: the names you saw in the sources (people, and places or companies that would identify someone).
 # The engine masks every name listed here, accented or not, wherever it reads text. This file never leaves the set.
+# substitutions: what you wrote in place of a masked value when you kept a user's words otherwise as they were, such
+# as {from: "<name>", to: "ông A"}. build keeps such a message's origin log.
 hide: []
+substitutions: []
 """
 _LINK = re.compile(r"https?://|www\.|\]\(|<[A-Za-z/!?][^<>]*>", re.IGNORECASE)
 
@@ -175,6 +178,23 @@ class Workspace:
             raise Refusal("bad-input", name=PRIVACY_FILE,
                           problem="hide is a list of names: fix it, so the engine can mask them")
         return hide
+
+    def substitutions(self) -> list[tuple[str, str]]:
+        """privacy.yaml's substitutions, as (from, to) pairs: what the agent wrote in place of a masked value. A
+        privacy.yaml the engine can't read is refused, never skipped."""
+        path = self.root / PRIVACY_FILE
+        if not path.is_file():
+            return []
+        data, problems = load_yaml(path, PRIVACY_FILE)
+        given = data.get("substitutions") if isinstance(data, Mapping) else None
+        if given is None and isinstance(data, Mapping) and not problems:
+            return []
+        if problems or not isinstance(given, list) or not all(
+                isinstance(pair, Mapping) and set(pair) == {"from", "to"} and isinstance(pair["from"], str)
+                and pair["from"] and isinstance(pair["to"], str) for pair in given):
+            raise Refusal("bad-input", name=PRIVACY_FILE,
+                          problem="substitutions is a list of {from, to}: a masked value, and what you wrote for it")
+        return [(pair["from"], pair["to"]) for pair in given]
 
     def masker(self) -> Masker:
         return self.pack.masker(hide=self.hidden())

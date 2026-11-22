@@ -59,6 +59,11 @@ def test_unknown_format_and_bad_encoding():
         list(read_table("q.csv", b"C\xe2u h\xf3i\nV\xe0\n").rows)          # Latin-1 bytes, not UTF-8
 
 
+def test_headers_stay_unique():
+    table = read_table("q.csv", "Câu hỏi,Câu hỏi,Câu hỏi (2)\na,b,c\n".encode("utf-8"))
+    assert table.headers == ["Câu hỏi", "Câu hỏi (3)", "Câu hỏi (2)"]
+
+
 def test_defusedxml_active():
     import openpyxl.xml
     assert openpyxl.xml.DEFUSEDXML is True

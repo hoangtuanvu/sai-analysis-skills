@@ -45,6 +45,8 @@ def test_unknown_and_missing_fields():
 
 def test_engine_owned_field_refused():
     assert rules(qa_draft(split="test")) == ["SCH-engine-owned"]
+    assert rules(qa_draft(generated="unaccented")) == ["SCH-engine-owned"]
+    assert rules(qa_draft(comments=[{"by": "L1", "text": "x"}])) == ["SCH-engine-owned"]
 
 
 def test_not_nfc():
@@ -73,6 +75,11 @@ def test_bad_values_and_duplicates():
     assert rules(with_expected(qa_draft(), behavior="maybe")) == ["SCH-bad-value"]
     rubric = [{"id": "r1", "text": "a", "weight": "essential"}, {"id": "r1", "text": "b", "weight": "pitfall"}]
     assert rules(with_expected(qa_draft(), rubric=rubric)) == ["SCH-duplicate-id"]
+
+
+def test_a_bare_false_premise_is_told_to_quote_it():
+    found = check(with_expected(qa_draft(), premise=False))          # YAML reads `premise: false` as a boolean
+    assert [p.rule for p in found] == ["SCH-bad-value"] and '"false"' in found[0].message
 
 
 def test_typed_checks():

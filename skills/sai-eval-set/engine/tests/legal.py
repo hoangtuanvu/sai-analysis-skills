@@ -21,7 +21,7 @@ SEARCH_RESULT = ("31/2099/QH99#d7.k1@2099-01-01: Thời hạn cấp đổi là 1
 ID_PATTERN = r"[^\s:#]+#[^\s:@]+@\d{4}-\d{2}-\d{2}"
 # What a harness puts before the user's stamped words: the documents the user selected in a project, or attached.
 CONTEXT_BLOCK = ('<context>\nproject_id: 0123456789abcdef01234567\nselected_documents:\n'
-                 '  - name: "Kết luận 01-KL 2099.pdf"\n    source_original_file: "/projects/0123/ket-luan.pdf"\n'
+                 '  - name: "Kết luận số 01 năm 2099.pdf"\n    source_original_file: "/projects/0123/ket-luan.pdf"\n'
                  '    source_markdown_file: "/projects/0123/ket-luan.md"\n'
                  'Ghi chú: file markdown chỉ được dùng để lấy nội dung.\n</context>\n\n')
 ATTACHED_BLOCK = ('[media attached: 1 files]\n[media attached 1/1]\nfile_name: bao-cao-2099.docx\n'
@@ -60,6 +60,33 @@ def legal_trace(*, trace_id: str, user: str, answer: str, session: str = "sessio
     rows.append(("gen-final", "root-0001", "GENERATION", "chat", t, t + 1.0,
                  client_call(list(messages), final, 5000, 0, 50, 0.3)))
     return build_trace(rows, trace_id=trace_id, user_input=user, sessionId=session, userId="user-planted-0001")
+
+
+FILE_TOOLS = ("read_file", "write_file", "edit_file", "execute", "write_todos", "show_artifact", "generate_shared_link")
+
+
+def file_agent_trace(*, trace_id: str, session: str, user: str, answer: str, reads=(), history=(), stamp: bool = True,
+                     tools=()) -> dict:
+    """A turn of an agent whose harness reads its sources as files: each (path, text) of `reads` is a read_file call,
+    then `tools` holds the turn's other (name, args, result) calls."""
+    calls = [("read_file", {"file_path": path}, text) for path, text in reads] + list(tools)
+    return legal_trace(trace_id=trace_id, session=session, user=user, answer=answer, history=history, tools=calls,
+                       stamp=stamp)
+
+
+def anthropic_trace(*, trace_id: str, user: str, answer: str, search_result: str) -> dict:
+    """A turn traced in Anthropic's message shape: the model's tool_use block, then a user message holding only the
+    tool_result block, then the answer in a text block."""
+    asked = {"role": "user", "content": [{"type": "text", "text": user}]}
+    use = {"role": "assistant", "content": [{"type": "tool_use", "id": "toolu_01", "name": SEARCH, "input": {"q": user}}]}
+    result = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_01", "content": search_result}]}
+    final = {"role": "assistant", "content": [{"type": "text", "text": answer}]}
+    rows = [("root-0001", None, "SPAN", "legal-agent", 0.0, 3.0, {}),
+            ("gen-a-0001", "root-0001", "GENERATION", "messages", 0.1, 1.0,
+             {"model": "vendor/model-x", "input": {"messages": [asked]}, "output": use}),
+            ("gen-a-0002", "root-0001", "GENERATION", "messages", 1.1, 2.0,
+             {"model": "vendor/model-x", "input": {"messages": [asked, use, result]}, "output": final})]
+    return build_trace(rows, trace_id=trace_id, user_input=user, sessionId="session-anthropic")
 
 
 def langchain_trace(*, trace_id: str, user: str, answer: str, history=()) -> dict:

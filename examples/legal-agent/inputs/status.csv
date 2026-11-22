@@ -1,5 +1,6 @@
 id,version_from,effective_from,effective_to,status,replaced_by
-31/2099/QH99,2099-01-01,2099-01-01,,in_force,
+31/2099/QH99,2099-01-01,2099-01-01,2099-04-01,amended,
+31/2099/QH99,2099-04-01,2099-04-01,,in_force,
 05/2090/QH90,2090-01-01,2090-07-01,2099-01-01,repealed,31/2099/QH99
 15/2099/NĐ-CP,2099-02-01,2099-02-01,,in_force,
 22/2099/QH99,2100-01-01,2100-01-01,,not_yet_in_force,

@@ -2,7 +2,8 @@
 
 `list` prints one masked line per candidate, filtered, seeded when sampled, a page at a time. `show` prints one
 candidate's stored record whole, a session's turns, or a built case. With `--part`, it re-reads one part of a turn (its
-whole answer, or one tool result) from the pinned source, masked and cut. A source that changed since it was mined gives
+whole answer, or one tool result) from the pinned source, masked and cut. `--max` cuts each text, marking the cut, so
+a record printed as JSON still parses. A source that changed since it was mined gives
 the stored record instead, and says so. Both mask what they print again with the set's masker, so a name added to
 privacy.yaml is hidden before the candidates are mined again.
 """
@@ -15,10 +16,10 @@ from pathlib import Path
 
 from .limits import PAGE_SIZE, SHOW_MAX
 from .load import TraceFormatError, normalize
-from .masking import Masker
+from .masking import Masker, cut, mask_fields
 from .read import ReadStats, iter_traces
 from .refusals import Refusal
-from .turns import parts_of
+from .turns import parts_of, stored_id
 from .workspace import Workspace
 
 FILES = ("candidates/mined.jsonl", "candidates/imported.jsonl")
@@ -81,20 +82,25 @@ def page_of(records: list, page: int, size: int = PAGE_SIZE) -> list:
 
 
 def one_line(record: dict, masker: Masker | None = None) -> str:
+    """One candidate on a line: its id and the engine's words as they are, its text masked (masking applies to text)."""
+    said = masker.mask if masker is not None else str
     flags = f"[{','.join(record.get('flags', []))}]"
     if record["kind"] == "session":
         ks = record["ks"]
-        line = (f"{record['id']} session {len(record['turns'])} turns k={ks[0]}..{ks[-1]} "
-                f"{'complete' if record['complete'] else 'incomplete'}")
+        head, text = (f"{record['id']} session {len(record['turns'])} turns k={ks[0]}..{ks[-1]} "
+                      f"{'complete' if record['complete'] else 'incomplete'}"), ""
     elif record["kind"] == "turn":
-        line = f"{record['id']} turn k={record['k']} {flags} {record['user']['text']}"
+        head, text = f"{record['id']} turn k={record['k']} {flags}", record["user"]["text"]
     else:
         dup = f" dup_of={record['dup_of']}" if record.get("dup_of") else ""
-        line = f"{record['id']} question row={record['row']}{dup} {flags} {record['question']['text']}"
-    line = " ".join(line.split())
-    if masker is not None:
-        line = masker.mask(line)
+        head, text = f"{record['id']} question row={record['row']}{dup} {flags}", record["question"]["text"]
+    line = " ".join([head, said(" ".join(text.split()))]).strip()
     return line if len(line) <= 120 else line[:119] + "…"
+
+
+def printed(record: dict, masker: Masker, most: int) -> str:
+    """A record as show prints it: JSON, every text masked and cut at `most` (the cut marked), the ids whole."""
+    return json.dumps(mask_fields(record, masker, most), ensure_ascii=False, indent=1)
 
 
 def show(ws: Workspace, ident: str, *, part: str | None = None, most: int = SHOW_MAX) -> str:
@@ -106,24 +112,26 @@ def show(ws: Workspace, ident: str, *, part: str | None = None, most: int = SHOW
             return "\n".join(one_line(records[tid], masker) for tid in record["turns"] if tid in records)
         if part:
             return _part(ws, record, part, most)
-        return masker.mask(json.dumps(record, ensure_ascii=False, indent=1))[:most]
+        return printed(record, masker, most)
     built = {case["case_id"]: case for case in _jsonl(ws.root / BUILT)}
     if ident in built:
-        return masker.mask(json.dumps(built[ident], ensure_ascii=False, indent=1))[:most]
+        return printed(built[ident], masker, most)
     raise Refusal("unknown-id", ident=ident)
 
 
 def _part(ws: Workspace, record: dict, part: str, most: int) -> str:
     kind, _, number = part.partition(":")
     if record["kind"] != "turn" or kind not in ("answer", "tool-result") or (kind == "tool-result") != number.isdigit():
-        raise Refusal("bad-input", name=record["id"], problem="--part is answer or tool-result:N, for a turn")
+        raise Refusal("bad-input", name=record["id"], problem="--part names a part of a turn: answer, or tool-result:N "
+                                                              "(N counts the turn's tool calls from 1)")
+    masker = ws.masker()
     source = ws.source(record["source"])
     text = None
     try:
         with ws.stream_source(record["source"]) as reader:
             for n, raw in enumerate(iter_traces(source["name"], reader, ReadStats()), 1):
                 label = str(raw.get("id") or f"{Path(source['name']).stem}#{n}")
-                if label != record["trace"]:
+                if stored_id(label, masker) != record["trace"]:
                     continue
                 try:
                     parts = parts_of(normalize(raw, label, source["name"]))
@@ -139,8 +147,8 @@ def _part(ws: Workspace, record: dict, part: str, most: int) -> str:
     except Refusal as refusal:
         if refusal.key != "source-changed" and ws.pin_holds(source):
             raise
-        return (ws.masker().mask(json.dumps(record, ensure_ascii=False, indent=1))[:most] +
+        return (printed(record, ws.masker(), most) +
                 "\nthe source changed since it was mined: this is the record kept then")
     if text is None:
         raise Refusal("bad-input", name=record["id"], problem=f"the turn has no {part}: `show` it to see its parts")
-    return ws.masker().mask(text)[:most]
+    return cut(ws.masker().mask(text), most)

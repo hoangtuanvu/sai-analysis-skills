@@ -4,7 +4,8 @@ Anyone on the team can change a skill or add one. Three rules hold for every cha
 
 1. **Synthetic data only.** No real trace, prompt, user message, name, address or ID goes into this repository: not in
    tests, examples, docs or commit messages, not even redacted. Build test traces in code, as
-   `skills/sai-trace-review/engine/tests/traces.py` does.
+   `skills/sai-trace-review/engine/tests/traces.py` does, and keep made-up dates, laws and documents made up (the
+   eval-set example's laws are dated 2099).
 2. **Public sources only.** A rule in the rulebook or a stack in the catalog cites public pages, and says no more than
    they do.
 3. **Tests first.** Write the test that fails, watch it fail for the right reason, then make it pass. That holds for a
@@ -12,18 +13,35 @@ Anyone on the team can change a skill or add one. Three rules hold for every cha
 
 ## Run the tests
 
+Each skill's engine has its own suite. Run both: sai-eval-set's copied code is held to sai-trace-review's (below).
+
 ```bash
-cd skills/sai-trace-review/engine
-uv run pytest -q
+cd skills/sai-trace-review/engine && uv run pytest -q
+cd skills/sai-eval-set/engine && uv run pytest -q
 ```
 
-The suite includes tests that read `SKILL.md` and `references/*.md` and hold them to what `check` does: they run the
-reference's examples through `check`, and look up every `stacks --problem` word the skill suggests. A skill that says one
-thing while the engine checks another fails the suite.
+Each suite includes tests that read the skill's `SKILL.md` and `references/*.md` and hold them to what its engine does:
+sai-trace-review's run the references' examples through `check` and look up every `stacks --problem` word the skill
+suggests; sai-eval-set's hold the commands to the parser, the checklist to every rule and refusal, sheets.md to the
+sheets' columns, the quoted limits to the engine's, and run the references' examples through `build` and `check`. A
+skill that says one thing while its engine does another fails the suite.
+
+sai-eval-set's slow tests (the size budgets, and mining and importing at scale) run only when asked:
+`SAI_SLOW=1 uv run pytest tests/test_budgets.py tests/test_mine.py tests/test_import.py -q`. Its example's goldens, under
+`tests/fixtures/example/`, are rewritten with `UPDATE_GOLDEN=1`: read each one before you commit it.
+
+## Copied code
+
+A skill is installed by copying its folder alone, so a skill never imports another's code: it copies it. Each copied
+file has a row in its engine's `COPIED.md` (in `skills/sai-eval-set/engine`, the files copied from sai-trace-review's
+engine): where it came from, at which commit, the sha256 its source had then, its own sha256 now, and what changed.
+`tests/test_copied.py` holds each copy to its row and each source to the sha it was copied at, so changing either side
+fails the suite until you sync the copy, or record the change and its reason in the row.
 
 ## Change the engine
 
-- The code is in `skills/sai-trace-review/engine/sai_trace/`; each module's docstring says what it does.
+- sai-trace-review's code is in `skills/sai-trace-review/engine/sai_trace/`, sai-eval-set's in
+  `skills/sai-eval-set/engine/sai_evalset/`; each module's docstring says what it does.
 - Keep the analysis format compatible: an `analysis.yaml` that passed `check` should still pass, or the change says why
   not, in `references/analysis.md` too.
 - A refusal says what to do instead, and never repeats personal data it found.
@@ -51,6 +69,27 @@ the table to the rulebook.
 The catalog is `sai_trace/stacks.yaml`, and its header is the procedure: an entry says no more than its sources
 (NVIDIA's public pages), `maturity` is NVIDIA's own label or `unlabeled`, and a `signal` is our own heuristic over the
 digest. A product NVIDIA retires moves to `retired`, with what replaces it.
+
+### Add a domain pack
+
+A domain pack is what an eval set's domain adds to sai-eval-set's core: `generic` suits any agent, `vn-legal` agents
+that answer from Vietnamese law. A new one, say for agents that answer from a tax code:
+- **Its code** in `sai_evalset/packs/<id>/` (the id with underscores for a module name), exposing `PACK`, an object with
+  `id`, `version` (raise it when what the pack checks changes: a release records it), `timezone`, `needs_as_of` and the
+  methods of the `Pack` protocol in `sai_evalset/packs/__init__.py`:
+  - `masker`: the masker for the domain's texts, with its own detectors of personal data and what must never be masked;
+  - `fold` (texts folded for comparison and deduplication), `unaccented` and `unaccent` (the text as typed without the
+    language's marks, for the `unaccented` slice);
+  - `parse_ref` and `refs_in_text`: what an evidence reference looks like, and the references a text cites;
+  - `cluster_key`: which references belong together, so that cases resting on them land in one split;
+  - `case_problems`: what the domain's cases must also hold, as problems of the pack's own rules (add them to
+    `sai_evalset/rules.py`, and their rows to references/checklist.md);
+  - `plan_skeleton`: the plan.yaml that `init` writes.
+- **Its tests** in `tests/`, on synthetic data only: what its masker finds and keeps, its reference grammar, its fold,
+  its cluster key and its case problems.
+- **Its reference** in `references/packs/<id>.md`: the domain's own rules for the agent, with every public source cited
+  by URL and the day it was read. Link it from SKILL.md.
+- **Its entry** in `PACKS` and in `get_pack`, in `sai_evalset/packs/__init__.py`.
 
 ## Change a skill's text
 

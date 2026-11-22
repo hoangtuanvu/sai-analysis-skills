@@ -6,10 +6,9 @@ found errors, 2 a usage, format or refusal error (stderr says what to do instead
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import os
 import sys
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -17,16 +16,22 @@ import yaml
 
 from . import __version__
 from .candidates import load_candidates, one_line, page_of, sampled, select, show
-from .limits import MAX_TRACES_CAP, MAX_TRACES_DEFAULT, PAGE_SIZE, SHOW_MAX
+from .limits import MAX_TRACES_CAP, MAX_TRACES_DEFAULT, PAGE_SIZE, SHOW_MAX, WARNING_EXAMPLES, WARNINGS_LISTED
 from .load import TraceFormatError
 from .build import build
 from .card import card
 from .check import check
+from .corpus import parse_corpus_map
+from .exports import FORMATS, LEVELS, export, format_folder
 from .imports import FIELDS, import_table
 from .mine import mine
-from .packs import PACKS, Pack, RefError, get_pack
-from .rules import format_problem
+from .model import SPLITS
+from .packs import PACKS, get_pack
+from .rules import RULES, format_problem
 from .sample import sample
+from .merge import merge, rebuild
+from .sheets import TASKS, issue
+from .split import split
 from .tables import column_summary, read_table
 from .refusals import Refusal
 from .status import parse_status
@@ -74,17 +79,39 @@ def _parser() -> argparse.ArgumentParser:
     shown.add_argument("set", type=Path)
     shown.add_argument("id")
     shown.add_argument("--part", help="answer, or tool-result:N, re-read from the pinned source")
-    shown.add_argument("--max", type=int, default=SHOW_MAX, help=f"cut what is printed here (default {SHOW_MAX})")
+    shown.add_argument("--max", type=int, default=SHOW_MAX, help=f"cut each text longer than this, marking the cut (default {SHOW_MAX})")
     sampler = sub.add_parser("sample", help="draw case stubs for one of the plan's targets into cases/sampled-<target>.yaml")
     sampler.add_argument("set", type=Path)
     sampler.add_argument("--cell", required=True, help="the target's id in plan.yaml")
     sampler.add_argument("--n", type=int, help="how many (the target's count less those drafted, by default)")
+    sampler.add_argument("--top-up", action="store_true", help="one stub for each retired case, from its stratum")
     builder = sub.add_parser("build", help="compile cases/*.yaml into build/set.jsonl, reporting every problem")
     builder.add_argument("set", type=Path)
+    sheeted = sub.add_parser("sheet", help="issue XLSX sheets for experts: label or confirm, one per labeller")
+    sheeted.add_argument("set", type=Path)
+    sheeted.add_argument("--task", required=True, choices=TASKS)
+    sheeted.add_argument("--labellers", required=True, help="the plan's labeller ids, comma-separated: L1,L2")
+    sheeted.add_argument("--double", type=float, help="the blind double share (the plan's double_share by default)")
+    sheeted.add_argument("--dev-share", type=float, default=0.0, help="the share of dev cases to label too (default 0)")
+    merger = sub.add_parser("merge", help="merge returned sheets into labels.jsonl, all or none")
+    merger.add_argument("set", type=Path)
+    merger.add_argument("files", nargs="*", type=Path, help="the returned .xlsx files")
+    merger.add_argument("--rebuild", action="store_true", help="make labels.jsonl again from sheets/returned/")
+    splitter = sub.add_parser("split", help="assign every case to dev, test or holdout by whole clusters, seeded")
+    splitter.add_argument("set", type=Path)
+    splitter.add_argument("--reconcile", action="store_true",
+                          help="move a cluster that came to span splits whole, never out of holdout or a release")
     checker = sub.add_parser("check", help="the gate: build, every rule, coverage against the plan, and what is owed")
     checker.add_argument("set", type=Path)
     carded = sub.add_parser("card", help="the dataset card, card.md and card.json, stating the gate")
     carded.add_argument("set", type=Path)
+    exporter = sub.add_parser("export", help="freeze a release of one split in a format a runner reads; nothing is sent")
+    exporter.add_argument("set", type=Path)
+    exporter.add_argument("--format", required=True, choices=FORMATS)
+    exporter.add_argument("--split", default="test", choices=SPLITS)
+    exporter.add_argument("--holdout", action="store_true", help="let the holdout leave its custody: only if its owner "
+                                                                 "agreed")
+    exporter.add_argument("--level", choices=LEVELS, help="beir: the unit your corpus.jsonl holds")
     return parser
 
 
@@ -95,16 +122,50 @@ def _card(args: argparse.Namespace) -> int:
     return 0
 
 
+def _export(args: argparse.Namespace) -> int:
+    ws = Workspace.open(args.set)
+    done = export(ws, fmt=args.format, split=args.split, holdout=args.holdout, level=args.level)
+    print(f"wrote release/{done.release}/{format_folder(args.format, args.level)}/ and release/{done.release}/"
+          "manifest.json: upload them yourself")
+    return 0
+
+
+def _problem_lines(problems: list) -> list[str]:
+    """Each problem a line, but a warning rule found more than WARNINGS_LISTED times once, with its count and a few of
+    where it was found, so a warning on every case doesn't bury the rest. Errors are listed in full; check.json keeps
+    every problem."""
+    counts = Counter(p.rule for p in problems if p.severity == "warning")
+    lines, done = [], set()
+    for found in problems:
+        if found.severity != "warning" or counts[found.rule] <= WARNINGS_LISTED:
+            lines.append(format_problem(found))
+        elif found.rule not in done:
+            done.add(found.rule)
+            alike = [p for p in problems if p.rule == found.rule]
+            where = sorted(p.where for p in alike)
+            messages = {p.message for p in alike}
+            said = messages.pop() if len(messages) == 1 and found.message else RULES[found.rule].text
+            lines.append(f"warning {found.rule} on {len(alike)} cases ({', '.join(where[:WARNING_EXAMPLES])} and "
+                         f"{len(alike) - WARNING_EXAMPLES} more): {said}")
+    return lines
+
+
 def _check(args: argparse.Namespace) -> int:
     ws = Workspace.open(args.set)
     result = check(ws, today=ws.today)
-    for found in result.problems:
-        print(format_problem(found))
+    for line in _problem_lines(result.problems):
+        print(line)
     if result.coverage:
-        print("\ntarget | facet | kind | split | min | target | drafted | eligible | needs")
+        print("\ntarget | facet | kind | split | min | target | drafted | in split | eligible | clusters | needs")
         for row in result.coverage:
             print(f"{row['target']} | {row['facet'] or '-'} | {row['kind']} | {row['split']} | {row['min']} | "
-                  f"{row['target_n']} | {row['drafted']} | {row['eligible']} | {row['required_n']}")
+                  f"{row['target_n']} | {row['drafted']} | {row['in_split']} | {row['eligible']} | "
+                  f"{row['eligible_clusters']} | {row['required_n']}")
+    if any(counts["cases"] for counts in result.by_split.values()):
+        print("\nSplits:")
+        for name, counts in result.by_split.items():
+            kinds = ", ".join(f"{kind} {n}" for kind, n in counts["kinds"].items())
+            print(f"- {name}: {counts['cases']} cases in {counts['clusters']} clusters" + (f" ({kinds})" if kinds else ""))
     if result.owed:
         print("\nOwed:")
         for line in result.owed:
@@ -113,8 +174,48 @@ def _check(args: argparse.Namespace) -> int:
     return 1 if result.errors else 0
 
 
+def _merge(args: argparse.Namespace) -> int:
+    ws = Workspace.open(args.set)
+    if args.rebuild == bool(args.files):
+        raise Refusal("bad-input", name="merge", problem="takes one of two: the returned .xlsx files, or --rebuild alone")
+    if args.rebuild:
+        print(f"merge: labels.jsonl made again from the returned sheets, {rebuild(ws)} events")
+        return 0
+    reports = merge(ws, args.files)
+    for report in reports:
+        print(f"merged {report.sheet_id} ({report.labeller}): {report.cases} cases, {report.events} events")
+    if reports[-1].pairs:
+        value = reports[-1].kappa
+        print(f"κ on the double share: {'undefined (one label, the same, from both)' if value is None else f'{value:.3f}'}"
+              f" over {reports[-1].pairs} pairs")
+    print("next: `check` lists what is still owed")
+    return 0
+
+
+def _sheet(args: argparse.Namespace) -> int:
+    issued = issue(Workspace.open(args.set), task=args.task, labellers=[s.strip() for s in args.labellers.split(",")],
+                   double=args.double, dev_share=args.dev_share)
+    for sheet in issued:
+        print(f"wrote sheets/issued/{sheet.path.name} for {sheet.labeller}: {len(sheet.cases)} cases, "
+              f"{len(sheet.blind)} of them blind")
+    print(f"sheet: {len(issued)} sheets: send each to its labeller, then `merge` what comes back" if issued else
+          "sheet: no case needs this sheet now")
+    return 0
+
+
+def _split(args: argparse.Namespace) -> int:
+    ws = Workspace.open(args.set)
+    report = split(ws, reconcile=args.reconcile)
+    plan, _ = ws.plan()
+    print(f"split: dev {report.counts['dev']}, test {report.counts['test']}, holdout {report.counts['holdout']} (plan "
+          f"{' '.join(f'{plan.splits[name]:g}' for name in SPLITS)}, now "
+          f"{' '.join(f'{report.shares[name]:.2f}' for name in SPLITS)}) in {report.clusters} clusters; "
+          f"{len(report.moved)} moved")
+    return 0
+
+
 def _sample(args: argparse.Namespace) -> int:
-    path, count = sample(Workspace.open(args.set), cell=args.cell, n=args.n)
+    path, count = sample(Workspace.open(args.set), cell=args.cell, n=args.n, top_up=args.top_up)
     print(f"wrote {count} stubs to cases/{path.name}: fill them in, then `build`")
     return 0
 
@@ -202,19 +303,6 @@ def _init(args: argparse.Namespace) -> int:
     return 0
 
 
-def _check_corpus_map(data: bytes, pack: Pack) -> None:
-    reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig")))
-    if not {"ref", "corpus_id"} <= set(reader.fieldnames or []):
-        raise ValueError("a corpus map has the columns ref and corpus_id")
-    for n, row in enumerate(reader, start=2):
-        try:
-            pack.parse_ref((row.get("ref") or "").strip())
-        except RefError as exc:
-            raise ValueError(f"row {n}: {exc}") from None
-        if not (row.get("corpus_id") or "").strip():
-            raise ValueError(f"row {n}: corpus_id is empty")
-
-
 def _check_lists(data: bytes) -> None:
     lists = yaml.safe_load(data.decode("utf-8"))
     if not isinstance(lists, dict) or not all(
@@ -230,7 +318,7 @@ def _inputs(args: argparse.Namespace) -> int:
         if args.kind == "status":
             parse_status(data, ws.pack)
         elif args.kind == "corpus_map":
-            _check_corpus_map(data, ws.pack)
+            parse_corpus_map(data, ws.pack)
         else:
             _check_lists(data)
     except (ValueError, UnicodeDecodeError, yaml.YAMLError) as exc:
@@ -252,8 +340,9 @@ def _inputs(args: argparse.Namespace) -> int:
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {"init": _init, "inputs": _inputs, "mine": _mine,
                                                              "import": _import, "list": _list, "show": _show,
-                                                             "sample": _sample, "build": _build, "check": _check,
-                                                             "card": _card}
+                                                             "sample": _sample, "build": _build, "split": _split,
+                                                             "sheet": _sheet, "merge": _merge, "check": _check,
+                                                             "card": _card, "export": _export}
 
 
 def main(argv: list[str] | None = None) -> int:

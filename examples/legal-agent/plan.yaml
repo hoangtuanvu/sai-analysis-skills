@@ -8,6 +8,13 @@ agent:
   - mcp__law__get_provision
   - web_search
   - draft_document
+  - read_file
+  - write_file
+  - edit_file
+  - execute
+  - write_todos
+  - show_artifact
+  - generate_shared_link
   skills:
   - legal-research
   web_tools:
@@ -24,9 +31,11 @@ users:
   domains:
   - land
   - traffic
+  - civil
 kinds:
 - qa
 - retrieval
+- conversation
 slices:
   reported:
   - unaccented
@@ -36,20 +45,27 @@ targets:
 - id: qa-test
   kind: qa
   split: test
-  min: 62
-  target: 100
+  min: 4
+  target: 6
+- id: conv-k5
+  kind: conversation
+  split: test
+  min: 2
+  target: 3
+  k: 5
 - id: ret-test
   kind: retrieval
   split: test
-  min: 62
-  target: 80
+  min: 3
+  target: 5
+  derive_from: qa
 sources:
-- id: S1
-  use: questions
+- use: 'the agent''s traces: questions, and histories to replay before them'
+- use: 'the lawyers'' question set: questions with reference answers'
 splits:
-  dev: 0.5
-  test: 0.35
-  holdout: 0.15
+  dev: 0.3
+  test: 0.5
+  holdout: 0.2
 labelling:
   labellers:
   - id: L1
@@ -59,9 +75,11 @@ labelling:
   - id: L3
     role: adjudicator
   roster: kept by the legal team lead
+  double_share: 0.2
 evidence:
   tools:
   - mcp__law__search
+  - read_file
   id_pattern: '[^\s:#]+#[^\s:@]+@\d{4}-\d{2}-\d{2}'
 owners:
   plan: eval lead
