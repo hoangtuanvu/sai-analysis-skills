@@ -122,7 +122,7 @@ recommendations:
     # …
     stack:                           # one or two entries of the catalog
       - id: nemo-relay               # its id, as `stacks` prints it
-        how: "The untraced ~0.8 s is the gap Relay's observability plugin is for: wrap tool and model calls in its managed calls and it exports OpenTelemetry traces (it integrates with LangGraph). The spans for the set-up itself are the team's own. It is pre-1.0 (0.x releases), so pilot it first."
+        how: "The untraced ~0.8 s is the gap Relay's observability plugin is for: wrap tool and model calls in its managed calls and it exports OpenTelemetry traces (it integrates with LangGraph). The spans for the set-up itself are the team's own. NVIDIA labels it beta (0.x releases), so pilot it first."
 ```
 
 | Field | What it holds |
@@ -513,7 +513,7 @@ recommendations:
     expected: "Most of the untraced ~0.8 s explained, and the cacheable part gone."
     stack:
       - id: nemo-relay
-        how: "The untraced ~0.8 s is the gap Relay's observability plugin is for: wrap tool and model calls in its managed calls and it exports OpenTelemetry traces (it integrates with LangGraph). The spans for the set-up itself are the team's own. It is pre-1.0 (0.x releases), so pilot it first."
+        how: "The untraced ~0.8 s is the gap Relay's observability plugin is for: wrap tool and model calls in its managed calls and it exports OpenTelemetry traces (it integrates with LangGraph). The spans for the set-up itself are the team's own. NVIDIA labels it beta (0.x releases), so pilot it first."
 questions:
   - Which client serialises tool results for the model?
 ```

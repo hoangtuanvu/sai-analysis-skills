@@ -15,12 +15,14 @@ import pytest
 import yaml
 
 from sai_trace import stacks as engine_stacks
+from sai_trace.check import MAX_HOW
 from sai_trace.cli import main
 from sai_trace.digest import build, write
 from sai_trace.flags import FLAG_CODES
 from sai_trace.practices import load_rulebook
 from sai_trace.stacks import load_catalog, snapshot
 from sai_trace.timing import BUCKETS
+from tests.stack_claims import CLAIMS
 from tests.traces import CLI
 
 KEBAB = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -39,14 +41,16 @@ LEFT_OUT = {"nemo-evaluator": "its only source is nvidia.com's NeMo product page
 # NVIDIA's own label, where the research read one on NVIDIA's pages. Every other entry is unlabeled: a 0.x or a calendar
 # version, a released model or a place in NVIDIA AI Enterprise is not a label. An unlabeled entry shows no label in a
 # report, so a pre-GA product NVIDIA does label has to carry it: Switchyard's README labels its core library libsy Beta
-# (its client and runner Alpha, its server Demo), and the research's one maturity line for NemoClaw covers its
-# agent-optimization blueprint too (early preview).
+# (its client and runner Alpha, its server Demo), the research's one maturity line for NemoClaw covers its
+# agent-optimization blueprint too (early preview), and the re-read of 2026-11-27 found NeMo Relay's own label: its
+# README says "NeMo Relay is beta software", and so does the banner on the pages of its documentation site, whose
+# latest version is the stable 0.11.2.
 NVIDIA_LABELS = {
     "nim-llm": "ga", "nim-operator": "ga", "dynamo": "ga", "dynamo-kv-router": "ga",
     "dynamo-disaggregated-serving": "ga", "dynamo-kvbm": "ga", "dynamo-planner": "ga", "dynamo-triton": "ga",
     "nemotron-retriever-nims": "ga", "nemotron-safety-nims": "ga", "speech-nim": "ga", "vss-blueprint": "ga",
     "nemo-compass": "preview", "nemo-eval-author": "preview", "nemoclaw": "preview",
-    "nemoclaw-agent-optimization": "preview", "nemo-switchyard": "beta",
+    "nemoclaw-agent-optimization": "preview", "nemo-switchyard": "beta", "nemo-relay": "beta",
     "nemotron-voicechat": "early-access",
 }
 # The entries that serve a model, and the Dynamo ones among them. A fit of theirs is for serving the customer runs: a
@@ -96,8 +100,6 @@ UNVERIFIED = {
     "a NIM for Nemotron 3.5 Rerank or Parse": r"3\.5 (?:Rerank|Parse)",
     "Relay's adaptive hints reaching Dynamo's router": r"adaptive hints",
 }
-# Entries whose Langfuse support the research couldn't confirm: no claim of it, only a caution.
-LANGFUSE_UNCONFIRMED = ("nemo-compass", "nemo-relay")
 
 
 @pytest.fixture(scope="module")
@@ -214,7 +216,7 @@ def in_one_fit(entry, words: list[str], problems) -> bool:
 
 
 def test_the_catalog_loads(catalog):
-    assert catalog.version == "2026-11-02" and catalog.reviewed == "2026-11-02"
+    assert catalog.version == "2026-11-27" and catalog.reviewed == "2026-11-28"
     assert catalog.entries and catalog.retired
     assert isinstance(catalog.entries, tuple) and isinstance(catalog.retired, tuple)
     for entry in catalog.entries:
@@ -319,7 +321,7 @@ def test_maturity_is_nvidias_own_label_or_unlabeled(catalog):
     assert set(NVIDIA_LABELS) <= {entry.id for entry in catalog.entries}
     for entry in catalog.entries:
         assert entry.maturity == NVIDIA_LABELS.get(entry.id, "unlabeled"), entry.id
-    assert {entry.id for entry in catalog.entries if entry.maturity == "beta"} == {"nemo-switchyard"}
+    assert {entry.id for entry in catalog.entries if entry.maturity == "beta"} == {"nemo-switchyard", "nemo-relay"}
     assert "deprecated" not in {entry.maturity for entry in catalog.entries}, "a deprecated product is retired"
 
 
@@ -371,9 +373,6 @@ def test_claims_the_research_could_not_verify_stay_out(catalog):
     for what, pattern in UNVERIFIED.items():
         found = [f"{entry_id} {field}" for entry_id, field, text in stated if re.search(pattern, text, re.IGNORECASE)]
         assert not found, f"{what} is stated in {', '.join(found)}"
-    for entry_id, field, text in stated:
-        if entry_id in LANGFUSE_UNCONFIRMED:
-            assert "Langfuse" not in text, f"{entry_id} {field} claims Langfuse support the research couldn't confirm"
 
 
 def test_nemotron_parse_names_its_formats_as_convertible_to_not_emitted(catalog):
@@ -464,6 +463,168 @@ def test_snapshot_is_json_ready_and_holds_each_entrys_doc_title(catalog):
         assert kept["doc_title"] == next(source.title for source in entry.sources if source.url == entry.doc)
     assert shot["retired"] == [{"id": retired.id, "name": retired.name, "replaced_by": list(retired.replaced_by)}
                                for retired in catalog.retired]
+
+
+# ---- The agent-optimization stack, re-read on 2026-11-27 -----------------------------------------------------------
+# NeMo Relay, Compass, Eval Author, Fabric, Switchyard and the NemoClaw agent-optimization blueprint were re-read on
+# NVIDIA's public repositories and pages on 2026-11-27 (catalog version "2026-11-27"), and a review's fixes read four
+# more Relay pages on 2026-11-28 (reviewed "2026-11-28"). Their words, and each source with the day it was read (or the
+# day of its release), are held whole in tests/stack_claims.py, so that a later edit can't change a claim, or bring an old
+# one back, without a test saying so. The tests here hold the rules that every text of these entries keeps.
+
+# How a source's date was read, said in the comment on its date line (the catalog's header defines each).
+READ_KINDS = ("read whole", "search extract", "release record")
+# Claims the re-read found stale: the line each replaced, by entry. None may come back in a `not_for`.
+STALE_NOT_FOR = {
+    "nemo-relay": ("were 0.x when last checked", "which ones it supports wasn't established", "that wasn't verified"),
+    "nemo-compass": ("reads Langfuse exports", "only pull requests were seen"),
+    "nemoclaw-agent-optimization": ("page doesn't list", "which harnesses it supports wasn't established"),
+}
+# The fits the refresh added, by entry and place in its fits: each is held to the header's rule for a signal.
+NEW_FITS = (("nemo-relay", 1), ("nemo-relay", 4), ("nemo-compass", 1), ("nemo-fabric", 1), ("nemo-fabric", 2),
+            ("nemoclaw-agent-optimization", 1), ("nemoclaw-agent-optimization", 2))
+SOURCE_DATE_LINE = re.compile(r'^\s+date: "\d{4}-\d{2}-\d{2}"(.*)$')
+
+
+def refreshed(catalog, entry_id: str):
+    return next(entry for entry in catalog.entries if entry.id == entry_id)
+
+
+def said(entry, *fields: str) -> str:
+    """The named fields of an entry joined into one text: its `what`, every fit's `signal` and `how`, or its `not_for`
+    lines."""
+    parts = {"what": [entry.what], "signal": [fit.signal for fit in entry.fits], "how": [fit.how for fit in entry.fits],
+             "not_for": list(entry.not_for)}
+    return " ".join(text for field in fields for text in parts[field])
+
+
+def date_comments() -> dict[str, list[str]]:
+    """The comment on each source's date line, by the source's URL, as stacks.yaml says it (one per entry that cites it)."""
+    found: dict[str, list[str]] = {}
+    url = None
+    for line in engine_stacks.STACKS_YAML.read_text(encoding="utf-8").splitlines():
+        if match := re.match(r"^\s+url: (\S+)\s*$", line):
+            url = match.group(1)
+        elif (date := SOURCE_DATE_LINE.match(line)) and url:
+            found.setdefault(url, []).append(date.group(1))
+            url = None
+    return found
+
+
+def same(got: str, pinned: str, where: str) -> None:
+    assert got == pinned, f"{where} isn't what tests/stack_claims.py holds:\n  catalog: {got}\n  pinned:  {pinned}"
+
+
+@pytest.mark.parametrize("entry_id", sorted(CLAIMS))
+def test_a_refreshed_entry_says_word_for_word_what_its_sources_say(catalog, entry_id):
+    """Every `what`, `signal`, `how` and `not_for` line of the six entries, whole: a keyword test let an "even with" turn
+    into "unless", a "doesn't choose" into "chooses", Nemotron 3.5 Super VL into Ultra, a private task into a published
+    one and a held-out set into a development one."""
+    entry, pinned = refreshed(catalog, entry_id), CLAIMS[entry_id]
+    snapshot_entry = next(item for item in snapshot(catalog)["entries"] if item["id"] == entry_id)
+    assert (entry.name, entry.maturity, entry.doc, snapshot_entry["doc_title"]) == (
+        pinned["name"], pinned["maturity"], pinned["doc"], pinned["doc_title"]), entry_id
+    same(entry.what, pinned["what"], f"{entry_id} what")
+    assert [fit.problem for fit in entry.fits] == [problem for problem, _, _ in pinned["fits"]], f"{entry_id} fits"
+    for fit, (problem, signal, how) in zip(entry.fits, pinned["fits"], strict=True):
+        same(fit.signal, signal, f"{entry_id} {problem} signal")
+        same(fit.how, how, f"{entry_id} {problem} how")
+    assert len(entry.not_for) == len(pinned["not_for"]), f"{entry_id}: {len(entry.not_for)} not_for lines"
+    for index, (line, wanted) in enumerate(zip(entry.not_for, pinned["not_for"], strict=True)):
+        same(line, wanted, f"{entry_id} not_for[{index}]")
+
+
+def test_a_refreshed_entry_cites_what_it_read_and_dates_each_source_as_it_was_read(catalog):
+    """Each source of the six entries, whole and in order, with the day it was read (2026-11-27, or 2026-11-28 for the
+    four Relay pages a review's fixes read) or, for a release, its own day, and the comment on its date line says how.
+    NeMo Relay's "formerly NeMo Flow" stands on its migrate-from-Flow skill: the release-highlights page that said so no
+    longer resolves."""
+    comments = date_comments()
+    for entry_id, pinned in CLAIMS.items():
+        got = [(source.title, source.url, source.date) for source in refreshed(catalog, entry_id).sources]
+        assert got == [(title, url, day) for title, url, day, _ in pinned["sources"]], f"{entry_id}: its sources"
+        for _, url, _, kind in pinned["sources"]:
+            assert any(kind in comment for comment in comments[url]), f"{url}: its date line says {comments[url]}"
+
+
+def test_no_source_is_dated_after_the_day_the_catalog_was_reviewed(catalog):
+    late = [(entry.id, source.url) for entry in catalog.entries for source in entry.sources
+            if source.date > catalog.reviewed]
+    assert late == []
+
+
+def test_every_source_says_how_its_date_was_read(catalog):
+    """The header's rule: a comment on each source's date line says which kind of read it was. The kinds are `read whole`
+    (a whole page or file), `search extract` (what a search showed) and `release record` (a release's own date, its
+    pre-release flag and its notes, from the releases API, not its page)."""
+    dates = [(number, SOURCE_DATE_LINE.match(line)) for number, line in
+             enumerate(engine_stacks.STACKS_YAML.read_text(encoding="utf-8").splitlines(), 1)]
+    dates = [(number, found.group(1)) for number, found in dates if found]
+    assert len(dates) == sum(len(entry.sources) for entry in catalog.entries), "one date line for each source"
+    for number, rest in dates:
+        assert any(kind in rest for kind in READ_KINDS), f"line {number}: {rest.strip() or 'no comment'}"
+
+
+def test_every_how_is_short_enough_for_a_recommendation_to_carry(catalog):
+    """A run repeats the catalog's words in a recommendation's `how`, which `check` holds to 300 characters."""
+    assert MAX_HOW == 300
+    long = [(entry.id, len(fit.how)) for entry in catalog.entries for fit in entry.fits if len(fit.how) > MAX_HOW]
+    assert long == []
+
+
+def test_a_new_signal_names_a_flag_or_says_it_is_not_visible_in_a_trace(catalog):
+    """The header's rule: a signal is our heuristic over the digest, so it names a flag or a digest field in backticks;
+    a need that shows only in the engagement, and not in a trace, says so."""
+    for entry_id, place in NEW_FITS:
+        fit = refreshed(catalog, entry_id).fits[place]
+        assert re.search(r"`[^`]+`", fit.signal) or fit.signal.startswith("Not visible in a trace"), (
+            f"{entry_id} fit {place} ({fit.problem}): {fit.signal}")
+
+
+def test_the_stale_agent_optimization_claims_are_gone(catalog):
+    for entry_id, phrases in STALE_NOT_FOR.items():
+        text = " ".join(refreshed(catalog, entry_id).not_for)
+        for phrase in phrases:
+            assert phrase not in text, f"{entry_id} not_for still says: {phrase}"
+
+
+def test_a_version_is_in_a_caution_or_a_source_and_never_in_what_a_product_is_or_does(catalog):
+    """Relay's 0.11.2 and 1.0.0-rc.1, Compass's v0.2.2 and Fabric's v0.7.0 are in `not_for` lines and in source titles: a
+    run repeats a `what`, a `signal` or a `how` to a customer, and a version there would age on its own."""
+    for entry_id in CLAIMS:
+        assert not re.search(r"\b\d+\.\d+\.\d+\b", said(refreshed(catalog, entry_id), "what", "signal", "how")), entry_id
+
+
+def test_nemo_compass_claims_no_arize_ax_because_only_main_has_it(catalog):
+    """Release v0.2.2 (2026-11-20) has no Arize AX loader: that landed on main on 2026-11-25, so Arize AX is a caution and
+    never a claim. The Cost Efficiency signal is in v0.2.2 (its release notes list it; its guide is on main), and v0.2.2's
+    README lists Anomaly Detection, which main dropped: so the `what` names signals "such as", never the whole set."""
+    compass = refreshed(catalog, "nemo-compass")
+    assert "Arize" not in said(compass, "what", "signal", "how")
+    assert "Anomal" not in said(compass, "what", "signal", "how", "not_for")
+
+
+def test_nemo_switchyard_claims_no_speed_for_its_relay_plugin(catalog):
+    """No speed, latency or saving figure came with the plugin page: none is stated."""
+    stated = said(refreshed(catalog, "nemo-switchyard"), "what", "signal", "how")
+    assert not re.search(r"faster|speed|latency|\d\s?x\b|\d\s?%|\bms\b", stated, re.IGNORECASE), stated
+
+
+def test_cli_stacks_finds_the_agent_optimization_entries_by_what_they_fit(catalog):
+    """`stacks --problem routing`, `cache` and `observability` are the lookups the checklist suggests: each lists the entries
+    the refresh updated for that problem, and prints what changed."""
+    found = {words: listed(run("stacks", "--problem", words).stdout) for words in ("routing", "cache", "observability")}
+    assert {"nemo-switchyard", "nemoclaw-agent-optimization"} <= set(found["routing"])
+    assert "NeMo Relay plugin" in " ".join(found["routing"]["nemo-switchyard"][3])
+    assert {"nemo-relay", "nemo-compass", "dynamo-kv-router", "dynamo-kvbm"} <= set(found["cache"])
+    assert "Cost Efficiency" in " ".join(found["cache"]["nemo-compass"][3])
+    assert {"nemo-relay", "nemo-compass", "nemo-eval-author", "nemo-fabric", "nemoclaw-agent-optimization"} <= set(
+        found["observability"])
+    assert "add_nemo_relay_integration" in " ".join(found["observability"]["nemo-relay"][3])
+    # The command prints each refreshed entry with the label NVIDIA gave it.
+    for entry_id, rows in (("nemo-switchyard", found["routing"]), ("nemo-relay", found["observability"]),
+                           ("nemo-compass", found["observability"])):
+        assert rows[entry_id][0] == refreshed(catalog, entry_id).maturity
 
 
 # ---- The loader ---------------------------------------------------------------------------------------------------

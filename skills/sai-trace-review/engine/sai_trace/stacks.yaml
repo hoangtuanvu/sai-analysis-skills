@@ -18,8 +18,9 @@
 #   and build.nvidia.com, and github.com/NVIDIA, NVIDIA-NeMo, ai-dynamo and NVIDIA-AI-Blueprints). `sources` are
 #   NVIDIA's own public pages: nvidia.com and its subdomains, those GitHub organizations, github.com/rapidsai and
 #   huggingface.co/nvidia. `date` is the page's own date where the research recorded one, else the day the research
-#   saw it; a comment says which: "read whole" is a whole page, "search extract" only what a search showed
-#   (2026-11-02).
+#   saw it; a comment says which: "read whole" is a whole page or file, "search extract" only what a search showed
+#   (2026-11-02), and "release record" a release's own date, pre-release flag and notes as GitHub's releases API gives
+#   them, not the release's page (a release is dated by its own day, whenever it was read).
 # - A source's `title` names the page for a reader: the report links a `doc` by it, so it is the product's name and what
 #   the page is ("NVIDIA NIM Operator release notes", "NVIDIA Dynamo on GitHub"), not a repository path, a site's name
 #   after a bar or a dash, or a "(README)". A release-notes page is the `doc` only where none of the entry's own sources
@@ -28,9 +29,13 @@
 #   which a recommendation frames as a handoff.
 # - `retired` lists a product NVIDIA has retired or renamed, with what to use instead: a review never proposes it. Where
 #   NVIDIA names no replacement, `replaced_by` is [] and the note says so: we don't offer one of our own.
-# Source: the stack-fit research of 2026-11-02, which isn't part of this kit. A new version gets a new `version` date.
-version: "2026-11-02"
-reviewed: "2026-11-02"
+# Source: the stack-fit research of 2026-11-02, which isn't part of this kit; and, for the agent-optimization entries
+# (NeMo Relay, Compass, Eval Author, Fabric, Switchyard and the NemoClaw agent-optimization blueprint), NVIDIA's public
+# repositories and pages, re-read on 2026-11-27, and four NeMo Relay pages on 2026-11-28 for a review's fixes (which
+# is the `reviewed` day). The dates beside the sources say which were: every other entry keeps the dates its sources
+# had. A new version gets a new `version` date.
+version: "2026-11-27"
+reviewed: "2026-11-28"
 
 # The trace-visible problems a fit can answer, by id, each with its label, in the order `stacks` lists them. A fit names one of them, and
 # each is named by at least one fit.
@@ -607,7 +612,10 @@ stacks:
       Agent execution runtime that wraps tool and LLM calls in scopes, lifecycle events and middleware, and exports
       OpenTelemetry, ATIF and ATOF traces; the named successor for the NeMo Agent Toolkit's observability, middleware
       and governance.
-    maturity: unlabeled
+    # NVIDIA's own label, read on 2026-11-27: the README says "NeMo Relay is beta software. APIs and behavior may change
+    # with each release.", and the documentation site, whose latest version is the stable 0.11.2, shows the same words
+    # as a banner on each of the seven pages fetched. The research of 2026-11-02 had read no label.
+    maturity: beta
     owner: application
     doc: https://docs.nvidia.com/nemo/relay/about-nemo-relay/overview
     fits:
@@ -619,6 +627,14 @@ stacks:
           Instrument the agent with Relay's managed tool and LLM calls; its observability plugin exports OpenTelemetry
           traces, logs and metrics, ATIF trajectories or ATOF events (LangChain, LangGraph, Deep Agents and OpenClaw
           integrations).
+      - problem: observability
+        signal: >-
+          A LangChain Deep Agents agent whose traces leave out a delegated subagent's own model and tool calls, or show
+          time in a delegation step with no spans of its own (`untraced-gap`).
+        how: >-
+          Build the agent with add_nemo_relay_integration and pass NemoRelayDeepAgentsCallbackHandler as a callback: the
+          middleware captures model and tool calls (dictionary subagents' too) and, best effort, skill loads; the handler
+          adds orchestrator and subagent scopes and human-in-the-loop interrupts.
       - problem: tool-calling
         signal: >-
           `repeated-tool-calls` or blind retries after tool errors, with no policy around tool calls.
@@ -629,13 +645,37 @@ stacks:
           `low-cache` on a hosted provider that supports prompt caching, with a stable prefix but no cache breakpoints
           set.
         how: >-
-          The Adaptive plugin's Adaptive Cache Governor plans prompt-cache breakpoints for supported providers, rolled
-          out as a configuration change.
+          The Adaptive plugin's Adaptive Cache Governor plans provider-specific prompt-cache breakpoints (its provider
+          setting takes anthropic or openai; passthrough, the default, translates no hints), rolled out as a
+          configuration change.
+      - problem: safety
+        signal: >-
+          `pii-in-trace`: personal data sits in captured prompts, tool arguments or tool results, and the traces are
+          exported to a backend or shared for review.
+        how: >-
+          Its pii_redaction plugin redacts, removes, masks or hashes values in observability events before subscribers
+          and exporters receive them, and a trajectory_context preset removes conversational content. The provider and
+          the application still receive real values.
     not_for:
-      - "Production paths that need a 1.0 dependency: its releases were 0.x when last checked."
+      - >-
+        Production paths that need a stable 1.0 release: NVIDIA calls it beta software, its latest stable release is 0.x
+        (0.11.2, 2026-11-20), and 1.0.0-rc.1 (2026-11-25) is a pre-release.
       - Customers whose existing tracing already answers the review's questions.
-      - "Naming the providers the Adaptive Cache Governor supports: which ones it supports wasn't established."
-      - "Promising that Langfuse ingests Relay's OpenTelemetry export directly: that wasn't verified."
+      - >-
+        A model API surface other than anthropic or openai: the Adaptive Cache Governor's provider setting takes only
+        those two, plus passthrough, which translates no provider-specific hints.
+      - >-
+        Promising what Langfuse will show of Relay's traces: the Ecosystem guide lists it under compatible OTLP
+        ingestion, where backend configuration and supported attributes vary, and Relay itself is not a dashboard.
+      - >-
+        Seeing inside a Deep Agents agent's generated general-purpose subagent, precompiled subagents or remote graphs:
+        Relay doesn't manage the generated one's calls, and the others need Relay instrumentation of their own.
+      - >-
+        Treating its ATOF output as safe to share: it can hold sensitive prompts, responses, tool arguments and tool
+        results, even with full payload export disabled.
+      - >-
+        Relying on its built-in PII detectors to catch everything: they match configured formats such as email
+        addresses or API keys, not every kind of private information.
     sources:
       - title: "NeMo Relay overview"
         url: https://docs.nvidia.com/nemo/relay/about-nemo-relay/overview
@@ -649,10 +689,50 @@ stacks:
         url: https://docs.nvidia.com/nemo/relay/configure-plugins/adaptive/about
         publisher: NVIDIA
         date: "2026-11-02"      # search extract; the page is undated
-      - title: "Release highlights (NeMo Flow is now NeMo Relay)"
-        url: https://docs.nvidia.com/nemo/relay/dev/about-nemo-relay/release-notes/highlights
+      - title: "Migrate From NeMo Flow To NeMo Relay (NeMo Relay skill)"
+        url: https://github.com/NVIDIA/NeMo-Relay/blob/main/skills/nemo-relay-migrate-from-flow/SKILL.md
         publisher: NVIDIA
-        date: "2026-11-02"      # search extract; the page is undated
+        date: "2026-11-28"      # read whole; the same file as in release 0.11.2 (it replaces a page that 404s now)
+      - title: "NVIDIA NeMo Relay on GitHub"
+        url: https://github.com/NVIDIA/NeMo-Relay
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole (the README on main, the 1.0 line)
+      - title: "Deep Agents integration guide — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/supported-integrations/deepagents
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole; the same text as in release 0.11.2
+      - title: "Deep Agents quick start — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/getting-started/quick-start/deep-agents
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole, with its quickstart.py
+      - title: "NeMo Relay Deep Agents integration on GitHub"
+        url: https://github.com/NVIDIA/NeMo-Relay/tree/main/python/nemo_relay/integrations/deepagents
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole (its four modules); the same code as in release 0.11.2
+      - title: "PII redaction plugin — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/configure-plugins/pii-redaction/about
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole
+      - title: "Adaptive Cache Governor — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/configure-plugins/adaptive/acg
+        publisher: NVIDIA
+        date: "2026-11-28"      # read whole; its provider setting reads the same in release 0.11.2
+      - title: "Ecosystem (dev docs) — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/dev/about-nemo-relay/ecosystem
+        publisher: NVIDIA
+        date: "2026-11-28"      # read whole (main's text; release 0.11.2's page words Langfuse differently)
+      - title: "Events — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/about-nemo-relay/concepts/events
+        publisher: NVIDIA
+        date: "2026-11-28"      # read whole; the same text as in release 0.11.2
+      - title: "NeMo Relay 0.11.2 release"
+        url: https://github.com/NVIDIA/NeMo-Relay/releases/tag/0.11.2
+        publisher: NVIDIA
+        date: "2026-11-20"      # the release's own date, the latest stable release; release record
+      - title: "NeMo Relay 1.0.0 RC 1 release"
+        url: https://github.com/NVIDIA/NeMo-Relay/releases/tag/1.0.0-rc.1
+        publisher: NVIDIA
+        date: "2026-11-25"      # the release's own date, a pre-release; release record
 
   - id: nemo-helix
     name: NVIDIA NeMo Helix (formerly NeMo Platform)
@@ -706,8 +786,9 @@ stacks:
   - id: nemo-compass
     name: NVIDIA NeMo Compass
     what: >-
-      Research-preview library that turns stored agent traces and evaluation evidence into a prioritized improvement
-      backlog, surfacing anomalies, tool issues, user sentiment and grader failures across a set of traces.
+      Research-preview library that finds recurring problems in stored agent traces and evaluation evidence and
+      summarizes them as insights, through Compass Signals such as tool issues, cost efficiency, user sentiment, ETHOS.md
+      divergence and grader failures.
     maturity: preview
     owner: application
     doc: https://github.com/NVIDIA-NeMo/nemo-compass
@@ -717,17 +798,54 @@ stacks:
           Hundreds or more traces with recurring `tool-errors`, wrong-tool or misrouted calls, of which a review samples
           only part.
         how: >-
-          Run Compass over the customer's stored traces to find recurring failure signatures across the full set, and
-          confirm in its README that it reads the customer's trace format.
+          Run Compass over the customer's stored traces to find recurring failure signatures across the full set. It
+          reads Langfuse traces and scores (live, or v3 and v4 exports), LangSmith, MLflow, Braintrust, Intake, NeMo Gym
+          and JSONL or ATIF files.
+      - problem: prefix-cache
+        signal: >-
+          `low-cache` calls follow a change to the offered tool list (rulebook CX-01 or CX-03: tools reordered, added or
+          removed between calls), and the pattern recurs across many traces, more than a review samples.
+        how: >-
+          Its Cost Efficiency signal finds recurring prompt-cache misses after tools are added, removed, changed or
+          reordered. It needs per-call cache counts, timing and the ordered tool definitions, and by default at least 3
+          traces showing the pattern.
     not_for:
       - "Production dependencies: it is a research preview."
       - Debugging a single trace.
-      - "Promising that it reads Langfuse exports: only pull requests were seen for that, not a release."
+      - >-
+        Sending a customer's traces to an inference endpoint the customer hasn't approved: model-based analysis may send
+        trace content, evaluation signals and the ETHOS.md to the configured provider, and there is no automatic
+        redaction before analysis.
+      - >-
+        A trace store outside its source guides: others need their traces converted, and the Arize AX loader is on main,
+        after the v0.2.2 release.
+      - >-
+        Quoting a saving from a cache-miss finding: its docs say the token counts describe previously cached tokens
+        associated with a miss, not the saving a change would bring.
+      - >-
+        Using NVIDIA Nemotron 3.5 Lightning 30B as its analysis model: its model-access guide lists it as known to cause
+        issues, and recommends Nemotron 3.5 Super VL instead.
     sources:
       - title: "NVIDIA NeMo Compass on GitHub"
         url: https://github.com/NVIDIA-NeMo/nemo-compass
         publisher: NVIDIA
-        date: "2026-11-02"      # search extract; the page is undated
+        date: "2026-11-27"      # read whole (the README on main)
+      - title: "NeMo Compass: Analyze Langfuse traces"
+        url: https://github.com/NVIDIA-NeMo/nemo-compass/blob/main/docs/sources/langfuse.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole; the same text as in release v0.2.2
+      - title: "NeMo Compass: Compass Signals"
+        url: https://github.com/NVIDIA-NeMo/nemo-compass/blob/main/docs/compass-signals.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole (on main; newer than release v0.2.2, whose code has the signal)
+      - title: "NeMo Compass: Data and model access"
+        url: https://github.com/NVIDIA-NeMo/nemo-compass/blob/main/docs/model-access.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole; as in release v0.2.2 apart from naming Arize AX
+      - title: "NeMo Compass v0.2.2 release"
+        url: https://github.com/NVIDIA-NeMo/nemo-compass/releases/tag/v0.2.2
+        publisher: NVIDIA
+        date: "2026-11-20"      # the release's own date, the latest release; release record (its notes list the signal)
 
   - id: nemo-eval-author
     name: NVIDIA NeMo Eval Author
@@ -742,15 +860,23 @@ stacks:
         signal: >-
           Findings with no regression test, or an eval suite that misses the failing behavior.
         how: >-
-          Builds Harbor or NeMo Gym evaluations targeted at the review's findings, from the agent's repo and its traces.
+          Three journeys: build a first Harbor or NeMo Gym suite, audit an existing suite's coverage from traces saved
+          from eval runs, or improve it, all against the agent's ETHOS.md. An experimental loop builds a private task
+          from trace evidence and checks it with Harbor's nop and oracle.
     not_for:
       - "Model benchmarks: that is a data-model task."
       - "Production dependencies: it is a research preview."
+      - >-
+        Trusting a generated task as proof: its README says generated tasks can be too easy, and that successful
+        validation doesn't measure the agent's performance.
+      - >-
+        A team that won't write an ETHOS.md: all three journeys review or create one describing the agent's purpose,
+        boundaries and success criteria.
     sources:
       - title: "NVIDIA NeMo Eval Author on GitHub"
         url: https://github.com/NVIDIA-NeMo/eval-author
         publisher: NVIDIA
-        date: "2026-11-02"      # search extract; the page is undated
+        date: "2026-11-27"      # read whole (the README on main)
 
   - id: nemo-fabric
     name: NVIDIA NeMo Fabric
@@ -768,8 +894,36 @@ stacks:
         how: >-
           Run each harness through a Fabric adapter (Hermes Agent, LangChain Deep Agents, mini-SWE-agent, remote agents)
           and compare the normalized evidence.
+      - problem: system-prompt
+        signal: >-
+          Not visible in a trace alone: a review's fix is a change to a LangChain Deep Agents agent's system prompt, a
+          subagent's model or its middleware, and the team has no way to run the changed and the unchanged agent from
+          one configuration.
+        how: >-
+          The Deep Agents adapter maps instructions.system (replace), the selected model role (models.default, or the
+          only one configured), declarative subagents with a model override and middleware import paths onto the agent,
+          so each variant is one configuration that returns a normalized result.
+      - problem: tool-calling
+        signal: >-
+          `tool-sprawl` or `idle-tools` on a Deep Agents agent: it is offered many tools it rarely or never calls, and
+          the team has no cheap way to try a narrower tool set.
+        how: >-
+          tools.enabled and tools.blocked are enforced across Deep Agents built-ins (including task), MCP tools and
+          delegated subagents, and custom Python tools are added by import path, all in configuration.
     not_for:
-      - Serving, retrieval or prompt problems that a trace shows.
+      - >-
+        Serving or retrieval problems that a trace shows, and finding or writing a prompt fix: it runs and compares
+        configured harnesses.
+      - >-
+        Testing the customer's deployed agent as it is: the remote-agent adapter normalizes only models, temperature,
+        top_p, max_tokens and instructions.system, and leaves MCP, skills, tool policy and subagents to the remote
+        deployment, and the Deep Agents adapter builds its own agent from Fabric's configuration.
+      - >-
+        Deep Agents outside the range its README gives for an environment-managed stack: deepagents>=0.6.12,<0.8.0.
+      - >-
+        Approval flows: its Deep Agents adapter's lifecycle can't surface and resume a LangGraph approval interrupt.
+      - >-
+        Production paths that need a 1.0 dependency: its latest release is v0.7.0 (2026-11-20).
     sources:
       - title: "NVIDIA NeMo Fabric Documentation"
         url: https://docs.nvidia.com/nemo/fabric/dev/about-nemo-fabric/overview
@@ -778,7 +932,19 @@ stacks:
       - title: "NVIDIA/NeMo-Fabric"
         url: https://github.com/NVIDIA/NeMo-Fabric
         publisher: NVIDIA
-        date: "2026-11-02"      # search extract; the page is undated
+        date: "2026-11-27"      # read whole (the README on main); the same as in release v0.7.0
+      - title: "NVIDIA NeMo Fabric LangChain Deep Agents Adapter"
+        url: https://github.com/NVIDIA/NeMo-Fabric/blob/main/adapters/python/deepagents/README.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole; the same text as in release v0.7.0
+      - title: "NVIDIA NeMo Fabric Remote Agent Adapter"
+        url: https://github.com/NVIDIA/NeMo-Fabric/blob/main/adapters/python/remote-agent/README.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole; the same text as in release v0.7.0
+      - title: "NeMo Fabric v0.7.0 release"
+        url: https://github.com/NVIDIA/NeMo-Fabric/releases/tag/v0.7.0
+        publisher: NVIDIA
+        date: "2026-11-20"      # the release's own date, the latest release; release record
 
   - id: aiq-blueprint
     name: NVIDIA AI-Q Blueprint (NVIDIA Deep Researcher Agent)
@@ -858,20 +1024,64 @@ stacks:
           The customer wants a repeatable loop from traces to fixes: recurring failures, no evals, and harness changes
           (prompts, tool descriptions, routing) shipped without a measured check.
         how: >-
-          Adopt the blueprint's loop: Relay capture, Compass analysis, Eval Author evaluations and an ETHOS.md of
-          intended behavior.
+          Adopt the blueprint's loop: run the agent in OpenShell, capture ATIF traces with Relay, find a failure pattern
+          with Compass, turn it into a Harbor task with Eval Author, change one part of the harness and compare both
+          arms on a held-out set.
+      - problem: system-prompt
+        signal: >-
+          Not visible in a trace alone: a finding's fix is a rewrite of the agent's own system prompt (an instruction it
+          breaks in several traces), and nothing measures whether the rewrite helps or breaks other behavior.
+        how: >-
+          Change one part of the harness (a system prompt, a tool description, a routing rule), run both arms on Harbor
+          tasks built from the failure, and keep the change if it passes on the held-out set. The enterprise example's
+          measured change was to the agent's system instructions.
+      - problem: tool-calling
+        signal: >-
+          `tool-errors` or `repeated-tool-calls` recur across traces, with wrong-tool or misrouted calls, and the fix is
+          a tool description or a routing rule in the harness, not a model change.
+        how: >-
+          Compass surfaces wrong-tool and misrouted calls in recorded runs and Eval Author writes a Harbor task for each
+          failure; a tool-description or routing-rule change is run against the baseline and kept only if it passes on
+          the held-out set.
     not_for:
       - "Production use: its Compass and Eval Author steps are research previews."
-      - "Agents on a harness its page doesn't list: which harnesses it supports wasn't established."
+      - >-
+        A harness the team can't change: the page says the process applies to any open harness, and its two examples
+        are a Hermes enterprise assistant and a LangChain Deep Agents agent.
+      - >-
+        Quoting the examples' pass rates as expected gains: the enterprise example is a focused pilot, and its results
+        say three attempts per task don't establish statistical significance.
+      - >-
+        Treating its harness patterns as defaults: the example calls them hypotheses to test against traces, and only
+        the approval-boundary pattern was measured.
+      - >-
+        Traces that can't go to a model endpoint: its Compass step sends trace content and the ETHOS.md to the
+        configured inference provider.
     sources:
       - title: "NVIDIA NemoClaw for Agent Optimization Blueprint"
         url: https://build.nvidia.com/nvidia/nemoclaw-for-agent-optimization
         publisher: NVIDIA
-        date: "2026-11-02"      # search extract; the page is undated
+        date: "2026-11-27"      # read whole (the card, its Architecture and Integrations tabs, fetched with curl)
       - title: "Build Specialized Agents on a Stack You Control with NVIDIA NemoClaw"
         url: https://developer.nvidia.com/blog/build-specialized-agents-on-a-stack-you-control-with-nvidia-nemoclaw
         publisher: NVIDIA
         date: "2026-11-02"      # search extract; the page is undated
+      - title: "NemoClaw Enterprise Assistant Harness Optimization"
+        url: https://github.com/NVIDIA/nemoclaw-community/tree/main/examples/tools/enterprise-assistant-harness-optimization
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole (its README)
+      - title: "CAE FreeCAD Agent Harness Optimization"
+        url: https://github.com/NVIDIA/nemoclaw-community/tree/main/examples/tools/cae-freecad-agent-harness-optimization
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole (its README, which names LangChain Deep Agents as the harness)
+      - title: "Reusable agent-harness patterns (NemoClaw enterprise assistant example)"
+        url: https://github.com/NVIDIA/nemoclaw-community/blob/main/examples/tools/enterprise-assistant-harness-optimization/docs/harness-patterns.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole
+      - title: "Reference experiment (NemoClaw enterprise assistant example)"
+        url: https://github.com/NVIDIA/nemoclaw-community/blob/main/examples/tools/enterprise-assistant-harness-optimization/docs/results.md
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole
 
   - id: openshell
     name: NVIDIA OpenShell
@@ -917,10 +1127,11 @@ stacks:
     name: NVIDIA NeMo Switchyard
     what: >-
       Open-source (Apache 2.0) per-call model router (Stage, LLM Classifier, Escalation and Composite routers) that
-      keeps OpenAI and Anthropic API compatibility; its README labels the components Beta (libsy), Alpha (client,
-      runner) and Demo (server).
+      keeps OpenAI and Anthropic API compatibility, and also runs as a NeMo Relay plugin; its README labels the
+      components Beta (libsy), Alpha (client, runner) and Demo (server).
     # NVIDIA's own label for its core library: the README, read whole on 2026-10-26, labels libsy Beta, the
-    # client and runner Alpha and the server Demo (research §2.3).
+    # client and runner Alpha and the server Demo (research §2.3). NeMo Relay's own page for the plugin, read whole on
+    # 2026-11-27, gives it no label of its own and no speed or saving figure.
     maturity: beta
     owner: application
     doc: https://github.com/NVIDIA-NeMo/Switchyard
@@ -931,7 +1142,8 @@ stacks:
           steps (short outputs, tool routing, file reads), and model cost dominates per trace.
         how: >-
           Route each call between an efficient target (for example Nemotron 3.5 Lightning) and the frontier model,
-          escalating on difficulty. Measure cost and accuracy on the team's own traffic before quoting any saving.
+          escalating on difficulty; it also runs as a NeMo Relay plugin. Measure cost and accuracy on the team's own
+          traffic before quoting any saving.
       - problem: cost-throughput
         signal: >-
           Model cost per trace is dominated by routine calls that a cheaper model could handle.
@@ -942,6 +1154,12 @@ stacks:
       - Production-critical paths, given the Alpha and Demo components.
       - Single-model mandates, or data-residency rules that exclude some targets.
       - Short agents with few calls.
+      - >-
+        Reading the Relay plugin's quickstart as a routing example: its route is a single-target passthrough that
+        doesn't choose between models.
+      - >-
+        Loading its Relay plugin from a source the team doesn't trust: it is a native library loaded into the Relay
+        process, and Relay's checks cover artifact integrity, not publisher authenticity.
     sources:
       - title: "NVIDIA NeMo Switchyard on GitHub"
         url: https://github.com/NVIDIA-NeMo/Switchyard
@@ -951,6 +1169,10 @@ stacks:
         url: https://developer.nvidia.com/blog/route-ai-agent-workloads-across-models-with-nvidia-nemo-switchyard/
         publisher: NVIDIA
         date: "2026-08-11"      # the post's date; read whole on 2026-10-26
+      - title: "Switchyard plugin — NeMo Relay"
+        url: https://docs.nvidia.com/nemo/relay/configure-plugins/switchyard
+        publisher: NVIDIA
+        date: "2026-11-27"      # read whole; its Relay pin is 0.11.0 on the stable docs, 1.0.0 on main: none quoted
 
   # Safety
 

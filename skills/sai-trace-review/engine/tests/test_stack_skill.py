@@ -61,20 +61,36 @@ def test_the_example_shows_a_stack_fit_and_a_no_fit_and_the_fit_is_one_the_catal
 
 def test_the_example_says_its_non_ga_stack_is_not_ga_in_the_how_a_customer_reads():
     """Step 6: a customer recommendation of an entry that isn't GA names its maturity in its `how`, and the report shows
-    an `unlabeled` entry like a GA one. The example is a customer review that names NeMo Relay, which the catalog leaves
-    unlabeled and whose releases were 0.x: its `how` says it is pre-1.0, where the catalog shows that, as runs copy it."""
+    an `unlabeled` entry like a GA one. The example is a customer review that names NeMo Relay, which NVIDIA labels beta
+    (its README and the banner on its documentation pages): its `how` says so, as runs copy it. An unlabeled
+    entry would say its version, or that it is pre-1.0, where the catalog shows that."""
     data = example()
     assert data["audience"] == "customer"
     entries = {entry.id: entry for entry in load_catalog().entries}
     named = [(entries[item["id"]], item["how"]) for rec in data["recommendations"] if isinstance(rec.get("stack"), list)
              for item in rec["stack"]]
     assert any(entry.maturity != "ga" for entry, _ in named)
+    assert [(entry.id, entry.maturity) for entry, _ in named] == [("nemo-relay", "beta")]
     for entry, how in named:
         if entry.maturity == "unlabeled":
             assert re.search(r"pre-1\.0|\b0\.x\b", how), (entry.id, how)
             assert any(re.search(r"\b0\.x\b", line) for line in entry.not_for), f"{entry.id}: the catalog shows no 0.x"
         elif entry.maturity != "ga":
             assert entry.maturity.replace("-", " ") in how.lower().replace("-", " "), (entry.id, how)
+
+
+def test_the_skill_quotes_an_unlabeled_entrys_not_for_as_it_stands():
+    """Step 6 says where an unlabeled entry's version is shown: `stacks` prints it in that entry's `not_for`. The entry the
+    sentence names is unlabeled, as the sentence needs, and its `not_for` holds the version the sentence gives. (NeMo
+    Relay was the example until NVIDIA's own label, beta, was found on 2026-11-27: the report labels it by itself.)"""
+    step = flat(SKILL.read_text())
+    step = step[step.index("## 6. Recommend"):step.index("## 7.")]
+    found = re.search(r"\(`stacks` prints it: (NeMo \w+)'s `not_for` gives its latest release, (v\d+\.\d+\.\d+)\)", step)
+    assert found, "step 6's sentence that quotes an entry's not_for"
+    name, version = found.groups()
+    entry = next(entry for entry in load_catalog().entries if entry.name.endswith(name))
+    assert entry.maturity == "unlabeled", f"{entry.id} has a label, so the report shows it by itself"
+    assert any(version in line for line in entry.not_for), (entry.id, version)
 
 
 def test_the_guides_two_nemo_relay_examples_say_the_same():
@@ -121,6 +137,28 @@ def test_every_lookup_the_checklist_suggests_finds_a_stack():
     assert len(asked) >= 8, asked
     for words in asked:
         assert lookup(*words.split()), words
+
+
+# What the checklist's cache row says of NeMo Compass, whole: `stacks --problem cache` lists Compass beside the entries that
+# are levers on a prefix, and Compass isn't one.
+COMPASS_IS_NO_LEVER = ("NeMo Compass is no lever: it diagnoses recurring prompt-cache misses after tool-list changes, "
+                       "across 3 or more traces, given per-call cache counts and the ordered tool definitions.")
+
+
+def test_the_checklists_cache_row_says_nemo_compass_is_no_lever_and_what_it_needs():
+    text = CHECKLIST.read_text()
+    section = text[text.index("## The NVIDIA stack: which problem to look up"):]
+    rows = [line for line in section.splitlines() if "`stacks --problem cache`" in line]
+    assert len(rows) == 1, rows
+    assert COMPASS_IS_NO_LEVER in rows[0], rows[0]
+    # The row says what the catalog's Compass fit says: the same needs, and the same count of traces.
+    compass = next(entry for entry in load_catalog().entries if entry.id == "nemo-compass")
+    (fit,) = [fit for fit in compass.fits if fit.problem == "prefix-cache"]
+    for words in ("recurring prompt-cache misses", "per-call cache counts", "ordered tool definitions"):
+        assert words in fit.how, words
+    in_fit = re.search(r"\bat least (\d+) traces\b", fit.how)
+    in_row = re.search(r"\b(\d+) or more traces\b", rows[0])
+    assert in_fit and in_row and in_fit.group(1) == in_row.group(1), (fit.how, rows[0])
 
 
 @pytest.mark.parametrize("word", ["latency", "cache", "retrieval", "guardrails"])

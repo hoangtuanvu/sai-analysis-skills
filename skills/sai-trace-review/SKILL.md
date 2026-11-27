@@ -192,9 +192,10 @@ none does (`references/analysis.md`).
 - **Prefer a GA entry** where one fits as well as an `unlabeled`, early-access, preview or beta one. The report labels an
   early-access, preview or beta entry, but shows no label for an `unlabeled` one, which then reads like a GA one. So a
   recommendation of an entry that isn't GA names its maturity in its `how`: its label, or for an `unlabeled` entry its
-  version or that it is pre-1.0, where the catalog's sources show that (`stacks` prints it: NeMo Relay's `not_for` says
-  its releases were 0.x), and otherwise that the catalog gives it no maturity label. Never name a `deprecated` entry either. A retired stack is never recommended: `check` refuses
-  it and names what replaces it, or says that NVIDIA names no replacement.
+  version or that it is pre-1.0, where the catalog's sources show that (`stacks` prints it: NeMo Fabric's `not_for` gives
+  its latest release, v0.7.0), and otherwise that the catalog gives it no maturity label. Never name a `deprecated` entry
+  either. A retired stack is never recommended: `check` refuses it and names what replaces it, or says that NVIDIA names
+  no replacement.
 - **A `data-model` stack is a handoff** to whoever owns your models and data, named as a team or a role: never the
   reader's own action.
 - **Promote by being specific.** Say the trace's number (as a placeholder), the stack's documented feature and the
