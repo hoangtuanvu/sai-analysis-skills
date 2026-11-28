@@ -38,7 +38,11 @@ SECRET_SHAPES = (
     r"(?![A-Za-z0-9+/])" + TOKEN + "*",
     PRIVATE_KEY,
     r"X-Amz-Signature=[0-9a-fA-F]{16,}",
-    r"(?i:\b(?:api[_-]?key|secret|token|password))[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']",
+    # A credential beside its key: the key's name starts and ends the key's word, whatever joins it to the rest of the key
+    # (access_token, client_secret, db_password, OPENAI_API_KEY, AWS_SECRET_ACCESS_KEY). `\b` is no boundary between `_` and
+    # a letter, so it never matched those; a letter or digit on either side (mytoken, tokens) is still not the name.
+    r"(?i:(?<![A-Za-z0-9])(?:api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|secret|token|password|passwd)"
+    r"(?![A-Za-z0-9]))[\"']?\s*[:=]\s*[\"'][^\"'\s]{8,}[\"']",
 )
 BLOCK = re.compile(PRIVATE_KEY)
 # A JSON schema's keywords whose values are values of its property: a credential's (credential_key) are credentials.

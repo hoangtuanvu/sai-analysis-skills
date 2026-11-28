@@ -9,7 +9,7 @@
   {"value": {"messages": [{"role": "user", "content": "log me in"}], "tools": [{"name": "login", "arguments": {"user": "someone", "password": "FAKELOGINSECRET1"}}]}, "mustNotContain": ["FAKELOGINSECRET1"], "mustContain": ["someone", "log me in"]},
   {"value": {"token": "EIGHCHAR", "secret": "SEVENCH"}, "mustNotContain": ["EIGHCHAR"], "mustContain": ["SEVENCH"]},
   {"value": {"password": "FAKEPASSWORD WITH SPACES"}, "mustNotContain": [], "mustContain": ["FAKEPASSWORD WITH SPACES"]},
-  {"value": {"my_token": "FAKEVISIBLEVALUE1", "token_type": "FAKEVISIBLEVALUE2"}, "mustNotContain": [], "mustContain": ["FAKEVISIBLEVALUE1", "FAKEVISIBLEVALUE2"]},
+  {"value": {"my_token": "FAKEHIDDENVALUE01", "token_type": "FAKEVISIBLEVALUE2"}, "mustNotContain": ["FAKEHIDDENVALUE01"], "mustContain": ["FAKEVISIBLEVALUE2"]},
   {"value": {"secret": {"nested": "FAKENESTEDVALUE1"}}, "mustNotContain": [], "mustContain": ["FAKENESTEDVALUE1"]},
   {"value": {"args": ["--password", "FAKEARGVALUE0001"]}, "mustNotContain": [], "mustContain": ["FAKEARGVALUE0001"]},
   {"value": {"password": 12345678, "token": true, "secret": null}, "mustNotContain": [], "mustContain": ["12345678"]},

@@ -1,6 +1,6 @@
 ---
 name: sai-trace-review
-description: Use when someone has trace exports of an AI agent (Langfuse JSON) and wants the agent's harness reconstructed, analysed against cited best practice and given evidence-backed recommendations, or when checking or re-rendering such a review.
+description: Use when someone has trace exports of an AI agent (Langfuse JSON) and wants the agent's harness reconstructed, analysed against cited best practice and given evidence-backed recommendations, or when checking or re-rendering such a review, or when there are far more traces than a review covers (hundreds) and they must be made into masked input for NVIDIA NeMo Compass.
 ---
 
 # Agent trace review
@@ -71,6 +71,11 @@ uv run --frozen --project <skill>/engine sai-trace <command> …
   its sources (publisher, title and URL), how to judge it, and the candidates the digest lists for it (`--surface TD`
   for one surface).
 - `stacks [--problem <words>]`: the NVIDIA stack catalog every recommendation is weighed against (step 6).
+- `compass-input <trace files…> --out <bundle> --endpoint-cleared [--trace LABEL …] [--exclude LABEL …] [--ethos FILE] [--hide NAME …] [--hide-file FILE] [--check]`:
+  for many traces, past a review's 10 (step 11): the same exports as masked input for NVIDIA NeMo Compass, written to a
+  new folder as `traces.jsonl`, `compass.yaml` and `manifest.json` (and `ETHOS.md` with `--ethos`). It builds only with
+  `--endpoint-cleared`, the user's word that the endpoint Compass will run against is cleared for these traces unmasked
+  (step 11). `--check` has Compass's own loaders read it.
 
 A trace file that changes after `digest` is refused by `show`, `check` and `report`: digest again into a new folder.
 The first `uv run` sets up the engine's environment (Python 3.11 or later, Jinja2 and PyYAML) in `<skill>/engine/.venv`:
@@ -253,6 +258,113 @@ Give the user:
 - the NVIDIA stacks you recommend, or that none fit;
 - the paths of `report.html` (and `report.pdf`) and `summary.md`: you can't open a browser for them;
 - what the traces couldn't show, and the questions worth asking.
+
+## 11. Many traces: NeMo Compass
+
+A review covers at most 10 traces. When the exports hold far more, and the question is which problems come back across
+hundreds of traces, NVIDIA NeMo Compass (0.2.2, a research preview) reads them together: recurring tool errors, cost
+patterns and where the agent departs from its own ETHOS document. A review is still how you look at one trace in depth,
+so use Compass's insights to choose the traces you digest. `compass-input` makes the same Langfuse exports into Compass's
+input, masked. **You prepare the bundle; the user runs Compass.**
+
+```bash
+uv run --frozen --project <skill>/engine sai-trace compass-input <trace files…> --out <bundle> --endpoint-cleared \
+  [--trace LABEL …] [--exclude LABEL …] [--ethos FILE] [--hide NAME …] [--hide-file FILE] [--check]
+```
+
+- **The control is the endpoint; masking is not the control.** Compass sends the traces to the model it is configured
+  with, and a bundle is masked only as far as the engine can recognise what it holds, so what masking misses goes to
+  that model with the rest. Before you build a bundle, ask the user which model and endpoint Compass will run against
+  and whether their organisation has cleared that endpoint for these traces unmasked (a model they host themselves, for
+  example). Add `--endpoint-cleared` only on their yes: without it the command refuses (exit 2) and writes nothing.
+  Masking is a second line of defence for what that clearance does not already cover; say so, and do not offer it as a
+  reason to use an endpoint that is not cleared.
+- **The bundle** goes into a new or empty folder git wouldn't track (outside the repository, or git-ignored such as
+  `compass-bundles/`), after every check has passed: `traces.jsonl` (one masked trace a line, with the fields Compass's
+  loader needs filled in), `compass.yaml` (`trace.max_traces` is the number of conversations, or Compass would drop the
+  oldest; traces that share a sessionId are one conversation to it), `manifest.json` (the sources by number, each with
+  a hash of its name, `name_sha256`, and of its content, never a file's name; the counts; what was completed, masked and
+  cleared; and an index from each trace's id to its file and its place in it) and, with `--ethos`, the ETHOS file as
+  `ETHOS.md`, masked. `--trace` picks traces by label as `digest` does, with no limit of 10, and `--exclude` leaves some out. A file may be a JSON export
+  or a `.jsonl` one (a trace a line); `digest` reads only JSON.
+- **What is masked.** Masking finds shapes, not meaning: the bundle is only as clean as what the engine can recognise. It
+  recognises, in every string and key of a trace (inside JSON stored in a string too, however deep, and written the ways
+  people write it: with any one to three marks between the groups of a number, with invisible characters in it,
+  percent-encoded, as an HTML entity, `[at]`, in base64 text): email addresses; phone, citizen ID, tax, card and account
+  numbers (a phone number said in words too); credentials (vendor tokens, `Authorization` and `x-api-key` headers, a
+  URL's password, `?token=` parameters, `NAME=value` lines, a command's `--password`, a tag, a table cell or a SQL
+  statement beside a word for a secret, a long random token, and any value beside a key that says token, secret,
+  password, key, auth, cookie or session); a Vietnamese licence plate, a passport number, IP and MAC addresses, a pair of
+  coordinates, a date of birth or an address after its label; a value beside a key that names personal data (`name`,
+  `customer_name`, `address`, `dob`, `phone`, `cccd`, `passport`: whatever it looks like); media (a data URI or a long
+  base64 run becomes a placeholder that carries the payload's hash, and a file's name a token that keeps its extension). User and session ids become keyed pseudonyms (the
+  key is made for the bundle and never stored) and are replaced wherever else they appear in the traces. By field, ids,
+  times, numbers that are measures, tool schemas and roles stay as they are, so Compass can still read the trace; the
+  values in a tool's arguments get tokens that don't read as placeholders. **A name can't be found by its shape: only the
+  names you list are masked.** List the names that appear (ask the user: you can't read hundreds of traces; their
+  customers, their staff, their company), and prefer `--hide-file FILE` (one a line, kept outside the bundle and the
+  repository) to `--hide NAME`, which stays in the shell's history and the process list. A listed name is masked as a
+  whole word, in any case, with or without accents, as a handle too (`nguyen_van_binh`), wherever a string is. Give full
+  names: a short one masks every word it spells. Free text can still hold names you did not list, places, companies and
+  facts that identify someone: the bundle is not anonymous.
+- **What masking does not cover.** Passwords and keys written in prose, command-line flags, XML, CSV or SQL, or after
+  words it does not know (some forms of each are recognised, a form it was not written for is not: `login admin / secret`);
+  licence plates, addresses and dates of birth that no label or known form introduces (a postal address with no
+  `address:` in front of it, a birthday written as a sentence); numbers with letters or markup between their digits
+  (`0912x345x678`, `0912<b>345</b>678`, the letter O for 0); payloads encoded in anything but base64 text (hex, reversed,
+  ciphered); hashes and other hex strings, which an id, a hash and a key all look like (so a 40-character hex token with no
+  label is left, and so is an IBAN that starts with letters a to f and has no spaces); an address built into another
+  address or written with letters between its parts; a number beside a key that names a measure (a phone number stored
+  under `size`); names you did not list, or wrote in a form you did not list (a surname alone, reversed, abbreviated, as a
+  possessive, with look-alike letters, encoded); places, companies and facts that identify someone; and anything whose
+  meaning, not its shape, makes it personal. The gate refuses some of these where it can see them (an address with spaces
+  around its `@`, a long token no one would type); it cannot see the rest. Tell the user this when you hand the bundle
+  over.
+- **The gate.** Before anything is written, a second reader that shares no code with the masker reads the exact text of
+  every file (the traces, `ETHOS.md`, `manifest.json` and `compass.yaml`) by a coarser spec of its own and refuses the
+  bundle, exit 2, if it still finds an address, a number, a credential, media, a name you listed or a user or session id.
+  It refuses what it can see, and nothing else. The message names the kind and the field, never a value. Say so to the
+  user, list every trace it refused (the message does), leave them out with `--exclude LABEL` and report them: it is a
+  fault of the masker. A bundle that passes is not proof
+  that no personal data is left.
+- **`code_base`** is a Compass setting, not an option here, and compass-input never sets it: Compass reads the files of
+  that folder unmasked (it skips only `.env`, `.pem` and `.key` files and ignores `.gitignore`) and may send parts of
+  them to the model, so the raw export, a `--hide-file` or any data inside it would be readable. If the user sets it, it
+  holds no data.
+- **`--check`** has Compass's own loaders read the bundle in an isolated environment and holds what they read to the
+  manifest: a throwaway `uv venv` (Python 3.12) with the hash-pinned packages of `compass_requirements.txt` (`uv pip
+  install --require-hashes`: a package whose hash isn't pinned is refused), a minimal environment (no key, token or
+  endpoint of the user's reaches it) and the config made again from the manifest. It never runs the bundle's
+  `compass.yaml`, and refuses it (exit 2, naming the settings that differ) if it differs from the generated one in anything
+  but `model` and `api_base`: check before you add a `code_base` or anything else. It needs uv, and the network the first
+  time, and takes about a minute. It exits 1 where Compass reads a different number of conversations than the manifest
+  says or can't read the bundle, and warns where sessions merge, across files too. It exits 2 where it can't run (no uv,
+  or no network and no uv cache: it tries `--offline` too; or a package whose hash isn't the lock's) and where the
+  validator crashed: say that to the user and give the bundle unchecked. `compass-input --check --out <bundle>` checks a
+  bundle already made.
+
+**The privacy rule.** Compass sends the trace text, and `ETHOS.md`, to the model it is configured with and does no
+redaction of its own; masking finds shapes, not meaning.
+- The user chooses where it goes, and it must be an endpoint their organisation has cleared for these traces unmasked
+  (the control; masking is the second line). `compass.yaml` names a `model` and an `api_base` that are placeholders failing closed
+  (`.invalid` never resolves), so an `OPENAI_API_KEY` in the shell can't send the data to a default endpoint: the user
+  replaces both, and sets `COMPASS_API_KEY`, for an endpoint their organisation's policy allows for this data (`COMPASS_MODEL`
+  and `COMPASS_API_BASE` come second to the YAML). Ask which, and say before they run Compass that the masked traces and
+  the ETHOS file go there; continue only on their yes (the consent of step 0, for that endpoint).
+- Use the masked bundle only. Read `manifest.json` and the command's output, never `traces.jsonl`, and never a raw trace
+  file.
+- Never run `compass` yourself, and never point it at an endpoint of your own or one the user hasn't named: Compass falls
+  back to `OPENAI_API_BASE`, `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`, and reads a `.env` file, so set none of them for it.
+- Compass can also export what it does, model calls included, to LangSmith when `COMPASS_TELEMETRY_LANGSMITH_API_KEY` is
+  set, and its user-sentiment signal (off in `compass.yaml`) sends the users' messages to an embedding endpoint. Tell the
+  user to leave the telemetry variable unset unless that destination is allowed too, and to turn sentiment on only for an
+  endpoint their policy allows.
+
+**Hand off** the bundle's path, the counts from `manifest.json`, the warnings, and the command for the user to run:
+`cd <bundle> && compass --config compass.yaml`. Compass's `insights.yml` cites trace ids; the manifest's `index` maps
+each to its file (the number in `sources`: the files in the order given, folders in name order) and its place `n` in it,
+which is the label `digest --trace` takes (the file's stem, or `stem#n`), for up to 10 traces to review in depth (JSON
+exports only).
 
 ## Revising a review
 

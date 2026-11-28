@@ -24,7 +24,10 @@ module-root = ""
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "--import-mode=importlib"
+addopts = "--import-mode=importlib -m 'not compass_integration'"
+markers = [
+    "compass_integration: runs NeMo Compass's own loaders through uv and the network (opt in with -m compass_integration; skips where either is missing); a default run leaves it out",
+]
 
 [dependency-groups]
 dev = [

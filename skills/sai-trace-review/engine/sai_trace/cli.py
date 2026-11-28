@@ -7,24 +7,36 @@
     sai-trace report <review folder> [--pdf]
     sai-trace practices [--surface XX] [--judgment] [--review <review folder>]
     sai-trace stacks [--problem WORD …]
+    sai-trace compass-input <trace files…> --out <bundle folder> --endpoint-cleared [--trace LABEL …] [--exclude LABEL …]
+                            [--ethos FILE] [--hide NAME …] [--hide-file FILE] [--check]
 
 `digest` makes the review folder (review.py: review.json beside digest.json and digest.md) from the trace files it is
 given: every trace in them, or the ones --trace picks, ten at most. show, check and report read that folder, and so
 does practices with --review. practices lists the best-practice rulebook a review checks the harness against, and stacks
 the NVIDIA stack catalog it weighs for every recommendation. A review here is for the customer (review.AUDIENCE): check
-holds the analysis to that audience. Exit codes: 0 ok, 1 check errors, 2 usage, format or path errors, with the message
-on stderr."""
+holds the analysis to that audience.
+
+`compass-input` is for many traces, past a review's ten: it makes the same exports into input for NeMo Compass (a bundle:
+traces.jsonl masked by field, compass.yaml, manifest.json; compass_input.py says what is in it) and only on
+--endpoint-cleared: masking is a second line of defence, and the control is an endpoint cleared for these traces unmasked.
+With --check it has Compass's own loaders read the bundle in an isolated environment (compass_check.py). Exit codes: 0 ok,
+1 check errors, 2 usage, format or path errors, a refusal of the gate, a build with no --endpoint-cleared (and a --check
+that can't run, with no uv or no network), with the message on stderr."""
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import shlex
 import sys
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
 
 from .check import check
+from .compass_check import check_bundle
+from .compass_input import ENDPOINT_RULE, NOT_COVERED, BuildOptions, read_hide_file
+from .compass_input import build as build_bundle
 from .digest import build, judged_notes, write
 from .flags import plural
 from .load import TraceFormatError
@@ -99,7 +111,106 @@ def _parser() -> argparse.ArgumentParser:
                          help="only the stacks that fit these words, and the retired products they name: every word "
                               "is somewhere in a stack, in its id, name or what or in its fits (problem, signal or "
                               "how), not all in one fit")
+    compass = sub.add_parser(
+        "compass-input", help="trace files → masked input for NeMo Compass: a folder with traces.jsonl, compass.yaml and "
+                              "manifest.json (needs --endpoint-cleared)",
+        description="Masks Langfuse trace exports for NeMo Compass, as far as the engine can. Masking is a second line of "
+                    "defence, not the control: the control is that the endpoint Compass runs against is one your "
+                    "organisation has cleared for these traces UNMASKED. Masking does not cover " + NOT_COVERED + ". A "
+                    "bundle is built only with --endpoint-cleared.")
+    compass.add_argument("files", nargs="*", type=Path, metavar="TRACE_FILE",
+                         help="a Langfuse trace export (JSON, or JSONL with a trace a line); with --check and no file, "
+                              "the bundle already in --out is checked")
+    compass.add_argument("--out", type=Path, required=True, metavar="FOLDER",
+                         help="the bundle's folder: new or empty, and one git would not track (it holds the traces' "
+                              "masked text)")
+    compass.add_argument("--trace", action="append", metavar="LABEL",
+                         help="a trace to bundle, by its label as digest.md writes it (stem, or stem#n); once for each. "
+                              "Without it, every trace in the files, with no limit of ten")
+    compass.add_argument("--exclude", action="append", metavar="LABEL",
+                         help="a trace to leave out, by its label as digest.md writes it (stem, or stem#n); once for each, "
+                              "after --trace picks: for the traces the gate refused, and a bundle without them")
+    compass.add_argument("--ethos", type=Path, metavar="FILE",
+                         help="the agent's ETHOS file, copied into the bundle as ETHOS.md (masked) for Compass's ETHOS "
+                              "divergence")
+    compass.add_argument("--hide", action="append", metavar="NAME",
+                         help="a name to mask wherever a string is, as a whole word in any case, with or without "
+                              "accents; once for each, at least 2 characters (a name can't be found by its shape). The "
+                              "names stay in the shell's history and the process list: prefer --hide-file")
+    compass.add_argument("--hide-file", type=Path, metavar="FILE", dest="hide_file",
+                         help="names to hide, one a line (blank lines and lines starting with # are skipped); keep the "
+                              "file outside the bundle and the repository. Preferred to --hide: no name is left in the "
+                              "shell's history")
+    compass.add_argument("--endpoint-cleared", action="store_true", dest="endpoint_cleared",
+                         help="your word that the model endpoint Compass will run against is cleared by your organisation "
+                              "for these traces UNMASKED: masking is not the control. Give it only when that is so; a "
+                              "bundle is not built without it. Not needed to --check a bundle already made")
+    compass.add_argument("--check", action="store_true",
+                         help="have NeMo Compass's own loaders read the bundle, in an isolated environment (uv, and the "
+                              "network the first time), and hold what they read to the manifest: exit 1 on an error, "
+                              "exit 2 where uv or the network is missing")
     return parser
+
+
+def _compass_input(args: argparse.Namespace) -> int:
+    """Makes the bundle (every check passes before anything is written) and says what it holds, and with --check has
+    Compass read it. With no file, --check alone checks the bundle already in --out, and refuses a flag that only
+    shapes a new one (it would be ignored, and a --hide the user trusted would mask nothing)."""
+    files, out, check = args.files, args.out, args.check
+    if not files:
+        if not check:
+            raise ReviewError("give the trace files (Langfuse exports) to make a bundle from, or --check to check the "
+                              "bundle already in --out")
+        shaping = [flag for flag, given in (("--trace", args.trace), ("--exclude", args.exclude), ("--ethos", args.ethos),
+                                            ("--hide", args.hide), ("--hide-file", args.hide_file)) if given]
+        if shaping:
+            raise ReviewError(f"{' and '.join(shaping)} only shape a bundle that is being built, and --check alone checks "
+                              "the one already in --out: give the trace files to build a bundle, or leave "
+                              f"{'it' if len(shaping) == 1 else 'them'} out")
+        return _compass_check(out)
+    if not args.endpoint_cleared:
+        raise ReviewError(ENDPOINT_RULE)
+    names = [*(args.hide or []), *(read_hide_file(args.hide_file) if args.hide_file is not None else [])]
+    bundle = build_bundle(files, out, BuildOptions(picked=args.trace, excluded=args.exclude, hide=names, ethos=args.ethos,
+                                                         endpoint_cleared=True))
+    m = bundle.manifest
+    print(f"compass-input: {plural(m['traces'], 'trace')} in {plural(m['conversations'], 'conversation')} → {bundle.path}")
+    ids = m["ids_pseudonymized"]
+    print("masked: " + ", ".join(f"{kind} ×{n}" for kind, n in m["masking"].items())
+          + f"; ids pseudonymized: {plural(ids['session'], 'session')}, {plural(ids['user'], 'user')}, "
+            f"{plural(ids['id'], 'other id')}")
+    print("completed: " + (", ".join(f"{field} ×{n}" for field, n in m["completed"].items())
+                            or "nothing (the export had every field Compass reads)"))
+    if "ethos" in m:
+        print("ethos: copied as ETHOS.md, masked: " + ", ".join(f"{kind} ×{n}" for kind, n in m["ethos"]["masked"].items()))
+    for warning in bundle.warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(f"next: cd {shlex.quote(str(bundle.path))}, replace model and api_base in compass.yaml with the ones your "
+          "organisation's policy allows for this data (they fail closed until you do, and compass.yaml says why), set "
+          "COMPASS_API_KEY, and run `compass --config compass.yaml`")
+    return _compass_check(bundle.path, said=bundle.warnings) if check else 0
+
+
+def _compass_check(folder: Path, said: list[str] | None = None) -> int:
+    """The bundle in `folder` read by Compass's own loaders and held to its manifest, as `check` prints its problems:
+    errors and warnings, then how many of each. A check that can't run (no uv, no network, a package whose hash is not
+    the lock's) or whose validator crashed is a refusal, exit 2, with its own message. A warning already `said` (by the
+    build, just before) is counted but not printed again."""
+    result = check_bundle(folder)
+    if result.status in ("unavailable", "crashed"):
+        raise ReviewError(result.message)
+    report = result.report or {}
+    for message in result.errors:
+        print(f"error: {message}")
+    for message in result.warnings:
+        if message not in (said or ()):
+            print(f"warning: {message}")
+    if result.status == "ok":
+        print(f"check: Compass {report['compass']} reads {plural(report['conversations'], 'conversation')} from "
+              f"{plural(report['records'], 'trace')} ({plural(report['observations'], 'observation')}, "
+              f"{plural(report['tool_definitions'], 'tool definition')})")
+    print(f"check: {len(result.errors)} errors, {len(result.warnings)} warnings")
+    return 1 if result.errors else 0
 
 
 def _check(run: Path) -> int:
@@ -308,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
             return _stacks(args.problem)
         if args.command == "practices":
             return _practices(args.surface, args.judgment, None if args.review is None else _review_digest(args.review))
+        if args.command == "compass-input":
+            return _compass_input(args)
         if args.command == "digest":
             return _digest(args.files, args.out, args.trace, args.label, args.tokenizer)
         if args.command == "check":

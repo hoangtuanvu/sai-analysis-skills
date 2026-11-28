@@ -724,9 +724,9 @@ def test_retired_options_and_commands_are_refused(args):
         done.stderr)
 
 
-def test_help_lists_the_six_commands():
+def test_help_lists_the_seven_commands():
     done = cli("--help")
     assert done.returncode == 0
-    assert "{digest,show,check,report,practices,stacks}" in done.stdout, done.stdout
+    assert "{digest,show,check,report,practices,stacks,compass-input}" in done.stdout, done.stdout
     for gone in ("stacklab", "add-stacks", "--data", "--account", "--audience"):
         assert gone not in done.stdout, gone
