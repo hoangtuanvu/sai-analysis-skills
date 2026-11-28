@@ -10,7 +10,7 @@ skill's engine. Each skill ends in a **gate**: a check the agent must pass befor
 |---|---|---|---|
 | [`sai-trace-review`](skills/sai-trace-review/SKILL.md) | you have Langfuse trace exports of your agent and want to know what its harness does, where the time and tokens go, and what to fix first | a report: the harness reconstructed, findings with evidence, the harness held to a cited best-practice rulebook, recommendations (each naming the NVIDIA stack that carries the fix, or saying why none does), and suggested rewrites of prompts and tool definitions beside the text they replace | `check` reports 0 errors: every number comes from the digest, every finding has evidence, no personal data, and no address but NVIDIA's documentation and the rulebook's sources |
 | [`sai-eval-set`](skills/sai-eval-set/SKILL.md) | you need an evaluation set for your agent, from its trace exports, a question set or both, with your experts' labels behind every case that gates a release | a set of cases built from your sources and masked, split into dev, test and holdout by whole clusters, labelled by your experts through sheets, a dataset card, and releases your runners read (chat, BEIR, Langfuse dataset items, the RAG Blueprint's train.json) | `check` reports 0 errors: every gating case signed by an expert on its current content, agreement measured, no leak across splits, no personal data, coverage against the plan |
-| [`sai-harness-loop`](skills/sai-harness-loop/SKILL.md) | you want to improve an agent's harness with measured evidence, keeping a change only if it beats the agent under study on frozen tasks its author never saw | a loop of pre-registered changes (prompt, tool descriptions, routing, skills, middleware, context, model), each kept or dropped by the engine on tasks the experimenter never sees, with a final read on a holdout split | the engine's `compare` decision: a candidate changes one lever, passes `scan-diff` with no findings, and beats the baseline under a one-sided Fisher exact test (α=0.05) on the test split, with no significant drop on any task or check |
+| [`sai-harness-loop`](skills/sai-harness-loop/SKILL.md) | you want to improve an agent's harness with measured evidence, keeping a change only if it beats the agent under study on frozen tasks its author never saw | a loop of pre-registered changes (prompt, tool descriptions, routing, skills, middleware, context, model), each kept or dropped by the engine on tasks the experimenter never sees, with a final read on a holdout split | the engine's `compare` decision on frozen tasks: a candidate changes one lever and passes `scan-diff` with no findings; on the test split its total passes rise with an improvement test below `gain_alpha` (0.10), no task or check drops significantly (one-sided Fisher exact, α 0.05), and enough judged tasks decide; a person accepts the KEEP |
 
 ## Install
 
@@ -213,9 +213,10 @@ and adding a skill.
 - `sai-eval-set` engine suite passes; the legal-agent example runs end to end to a passed gate. Verified with fresh
   agents on three scenarios: multi-turn sets to passed gates, label-themselves requests (refused, sheets issued), and
   users' questions "exactly as typed" (clean ones kept, rest rewritten and named).
-- `sai-harness-loop` engine suite (13 commands, 775+ tests, 98% coverage) and example suite (679+ tests, Docker build,
-  real Harbor trials) pass; isolation, scan-diff, keep rule, and experimenters' folder verified. Offline commands show
-  what the loop does; live runs need a model endpoint and key.
+- `sai-harness-loop` engine suite (14 commands; 1197 passed, 98% coverage) and the deepagents-legal example's suite
+  (679 passed, a Docker build, a real Harbor trial) pass. The keep rule's power is measured by a seeded simulation in
+  skills/sai-harness-loop/references/keep-rule.md (four attempts: a real +15 point gain kept 88% of the time, a null
+  change 5%). No live model run yet: the loop's commands are written out, and a live run needs a model endpoint and key.
 
 ## License
 
