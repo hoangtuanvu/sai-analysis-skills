@@ -13,18 +13,23 @@ Anyone on the team can change a skill or add one. Three rules hold for every cha
 
 ## Run the tests
 
-Each skill's engine has its own suite. Run both: sai-eval-set's copied code is held to sai-trace-review's (below).
+Each skill's engine has its own suite, and the deepagents-legal example has one too. Run all to verify the whole pipeline:
 
 ```bash
 cd skills/sai-trace-review/engine && uv run pytest -q
 cd skills/sai-eval-set/engine && uv run pytest -q
+cd skills/sai-harness-loop/engine && uv run pytest -q
+cd examples/deepagents-legal && uv run pytest -q
 ```
 
 Each suite includes tests that read the skill's `SKILL.md` and `references/*.md` and hold them to what its engine does:
 sai-trace-review's run the references' examples through `check` and look up every `stacks --problem` word the skill
 suggests; sai-eval-set's hold the commands to the parser, the checklist to every rule and refusal, sheets.md to the
-sheets' columns, the quoted limits to the engine's, and run the references' examples through `build` and `check`. A
-skill that says one thing while its engine does another fails the suite.
+sheets' columns, the quoted limits to the engine's, and run the references' examples through `build` and `check`;
+sai-harness-loop's hold the commands, the contracts (file formats, levers, verifiers), the keep rule, and run example
+briefings and comparisons. A skill that says one thing while its engine does another fails the suite. The example's
+suite verifies the agent folder, the world tools, the Harbor environment, and the harness itself (survival, tracing,
+artifact contracts, offline and online e2e).
 
 sai-eval-set's slow tests (the size budgets, and mining and importing at scale) run only when asked:
 `SAI_SLOW=1 uv run pytest tests/test_budgets.py tests/test_mine.py tests/test_import.py -q`. Its example's goldens, under
@@ -37,6 +42,10 @@ file has a row in its engine's `COPIED.md` (in `skills/sai-eval-set/engine`, the
 engine): where it came from, at which commit, the sha256 its source had then, its own sha256 now, and what changed.
 `tests/test_copied.py` holds each copy to its row and each source to the sha it was copied at, so changing either side
 fails the suite until you sync the copy, or record the change and its reason in the row.
+
+When you change a file that another skill copies (such as `sai_trace/privacy.py`), update the row in `COPIED.md` of the
+skill that copies it. If the change fixes a security or privacy issue (such as the snake_case credential key anchoring),
+apply it to both skills and document the reason in the row: others' installations of either skill are held to that version.
 
 ## Change the engine
 
@@ -70,6 +79,12 @@ The catalog is `sai_trace/stacks.yaml`, and its header is the procedure: an entr
 (NVIDIA's public pages), `maturity` is NVIDIA's own label or `unlabeled`, and a `signal` is our own heuristic over the
 digest. A product NVIDIA retires moves to `retired`, with what replaces it.
 
+Each claim (what a stack does, its signals, its not-for lines) must also appear word for word in
+`tests/stack_claims.py`, which runs tests on each claim with its sources. When you add or change a stack:
+1. Update `sai_trace/stacks.yaml`.
+2. Add or update the entry in `tests/stack_claims.py` with the exact text and its sources.
+3. Run `cd skills/sai-trace-review/engine && uv run pytest tests/test_stacks.py -q` to verify the entry and re-read its sources.
+
 ### Add a domain pack
 
 A domain pack is what an eval set's domain adds to sai-eval-set's core: `generic` suits any agent, `vn-legal` agents
@@ -99,6 +114,30 @@ A skill is tested like code, with a fresh agent as the test:
 2. **Green:** change the text so it addresses that failure, and nothing else. Run a fresh agent on the same task with
    the changed skill: it must now do it right.
 3. Keep the suite green: the doc tests read the text.
+
+## Change sai-harness-loop: levers and verifiers
+
+The loop's engine (`sai-loop`) applies changes to an agent's harness and judges them. Two kinds of change touch the engine:
+
+### Add or change a lever
+
+A lever is a surface of an agent's harness: `prompt`, `tool`, `routing`, `skill`, `middleware`, `context`, or `model`.
+Levers are defined in a Deep Agents agent's surfaces and in `references/contracts.md`. When you add a lever or change an
+existing one:
+1. Update `references/contracts.md` ("Levers and their surfaces"): the lever's name, its scope (`yes`, `no`, or
+   `with-approval`), and the patterns that name the surfaces it may change.
+2. If the agent's surfaces differ from the defaults, the person runs `sai-loop rescope --surfaces FILE --reason TEXT` once,
+   before its first candidate: `FILE` maps each lever to its patterns in that agent.
+3. Run `cd skills/sai-harness-loop/engine && uv run pytest -q` to verify the lever is registered and held to the SKILL.md.
+
+### Add or change a verifier check
+
+The eval set's typed checks (`must_contain`, `tool_called`, etc.) are scored by the Harbor verifier as part of the loop's
+measurement. When you add a check or change an existing one:
+1. Update `references/exports.md` ("Artifact contract v1"): the check name and what the verifier reads to score it.
+2. Update the Harbor verifier's implementation in the eval set's engine (ask the eval-set maintainer).
+3. Run `cd skills/sai-eval-set/engine && uv run pytest -q` and `cd skills/sai-harness-loop/engine && uv run pytest -q`
+   to verify the check is held to both engines' contracts.
 
 ## Add a skill
 

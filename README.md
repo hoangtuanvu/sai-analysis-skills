@@ -10,6 +10,7 @@ skill's engine. Each skill ends in a **gate**: a check the agent must pass befor
 |---|---|---|---|
 | [`sai-trace-review`](skills/sai-trace-review/SKILL.md) | you have Langfuse trace exports of your agent and want to know what its harness does, where the time and tokens go, and what to fix first | a report: the harness reconstructed, findings with evidence, the harness held to a cited best-practice rulebook, recommendations (each naming the NVIDIA stack that carries the fix, or saying why none does), and suggested rewrites of prompts and tool definitions beside the text they replace | `check` reports 0 errors: every number comes from the digest, every finding has evidence, no personal data, and no address but NVIDIA's documentation and the rulebook's sources |
 | [`sai-eval-set`](skills/sai-eval-set/SKILL.md) | you need an evaluation set for your agent, from its trace exports, a question set or both, with your experts' labels behind every case that gates a release | a set of cases built from your sources and masked, split into dev, test and holdout by whole clusters, labelled by your experts through sheets, a dataset card, and releases your runners read (chat, BEIR, Langfuse dataset items, the RAG Blueprint's train.json) | `check` reports 0 errors: every gating case signed by an expert on its current content, agreement measured, no leak across splits, no personal data, coverage against the plan |
+| [`sai-harness-loop`](skills/sai-harness-loop/SKILL.md) | you want to improve an agent's harness with measured evidence, keeping a change only if it beats the agent under study on frozen tasks its author never saw | a loop of pre-registered changes (prompt, tool descriptions, routing, skills, middleware, context, model), each kept or dropped by the engine on tasks the experimenter never sees, with a final read on a holdout split | the engine's `compare` decision: a candidate changes one lever, passes `scan-diff` with no findings, and beats the baseline under a one-sided Fisher exact test (α=0.05) on the test split, with no significant drop on any task or check |
 
 ## Install
 
@@ -21,12 +22,14 @@ git clone <this repo>
 mkdir -p <your-project>/.claude/skills
 cp -r sai-analysis-skills/skills/sai-trace-review <your-project>/.claude/skills/
 cp -r sai-analysis-skills/skills/sai-eval-set <your-project>/.claude/skills/
+cp -r sai-analysis-skills/skills/sai-harness-loop <your-project>/.claude/skills/
 ```
 
 Each skill is its folder alone: copy the ones you need. Then, in that project, ask your agent in plain words: "Review
-the traces in ~/exports/: where does the time go, and what should we fix first?", or "Build an evaluation set for our
-agent from the exports in ~/exports/ and our lawyers' questions in ~/questions.xlsx". It finds the skill by its
-description and follows it.
+the traces in ~/exports/: where does the time go, and what should we fix first?", "Build an evaluation set for our
+agent from the exports in ~/exports/ and our lawyers' questions in ~/questions.xlsx", or "Improve our agent's harness
+with measured evidence on this evaluation set, trying changes like...". It finds the skill by its description and
+follows it.
 
 ## Try it on the examples
 
@@ -45,6 +48,12 @@ inputs and the case drafts an agent would write.
 [`examples/legal-agent/walkthrough.md`](examples/legal-agent/walkthrough.md) runs the eval-set engine on them from
 `init` to `export`, with a script that plays the experts filling in their sheets: `check` reports 0 errors, and the card
 says the gate passed.
+
+`examples/deepagents-legal/` is a worked example for sai-harness-loop: a LangChain Deep Agents agent (agent folder with
+agent.yaml, tools.yaml, skills and middleware), a task environment with a legal world MCP server and planted problems,
+an ETHOS.md, and Harbor tasks to run the loop on. Offline commands show what the loop does. Live runs need a model
+endpoint and key: see the README inside for the commands to run Harbor, NeMo Compass and the full loop on your own
+infrastructure.
 
 ## Your traces
 
@@ -69,6 +78,19 @@ duration, model calls and errors, and the agent picks typical turns, the slow on
   asks once before it starts.
 - Reviews quote the traces, so they stay out of git: `trace-reviews/` is ignored here; ignore it in your project too.
 
+### Compass bundles
+
+- `sai-trace compass-input` turns trace exports into masked input for NeMo Compass. The control is the endpoint: Compass
+  sends trace content and ETHOS to its configured model and redacts nothing, so bundles are built only with
+  `--endpoint-cleared`, your word that the model endpoint your organisation has cleared for this data unmasked.
+  Masking is defense in depth; the refusal and SKILL.md step 11 name what it does not cover.
+- Masking keeps ids, times, numbers, roles and tool-call structure; masks text and tool-call names; replaces media by
+  hash; uses keyed pseudonyms for recurrent identifiers (session, user ids); and finds credentials beside labels, in
+  CLI flags, XML, SQL, header pairs and argv lists, vendor prefixes, entropy, Vietnamese phones, citizen ids, tax codes,
+  accounts, plates, emails in encoded forms.
+- Residual risk: names not listed, passwords in prose, digits split by letters or markup, unlabelled postal addresses
+  and dates of birth, encodings other than base64, addresses built into others.
+
 ### Eval sets
 
 - Trace exports and question sets hold your users' questions and your experts' answers. The engine reads them on your
@@ -87,12 +109,26 @@ duration, model calls and errors, and the agent picks typical turns, the slow on
 - The set holds masked text from your logs, so it stays out of git: `init` refuses a folder git would track, and
   `eval-sets/` is ignored here; ignore it in your project too.
 
+### Harness loop
+
+- The loop runs nothing: not your agent, not Harbor, not Compass. Harbor runs the agent on each task; NeMo Relay captures
+  traces; Compass reads trajectories. The loop's engine writes only judgments, ledgers and reports.
+- **Data rules:** `sai-loop traces --endpoint-cleared` and `sai-trace compass-input --endpoint-cleared` build bundles only
+  with your word that the endpoint is cleared. Never pass `--endpoint-cleared` for anyone else. Compass, your agent and
+  its model endpoint see trace content, unmasked: use an endpoint your organisation has cleared for this data, such as a
+  model you host yourselves. Harbor's telemetry is off (`HARBOR_TELEMETRY=0`). Keep run folders, bundles, job folders and
+  eval sets out of git, never paste traces or trajectories into notes, LOG.md or prompts, and read them only through the
+  engines.
+
 ## Around sai-eval-set
 
-This skill prepares the data and gates it; other tools write evaluations, run them or generate data around it:
+This skill prepares the data and gates it; other tools write evaluations, run them, generate data or use it:
 - [NeMo Eval Author](https://github.com/NVIDIA-NeMo/eval-author), a research preview, has a coding assistant build
   evaluations for a custom agent and find gaps in a suite's coverage: a set's cases are what such an evaluation is held
   to.
+- [sai-harness-loop](skills/sai-harness-loop/SKILL.md) runs the NemoClaw for Agent Optimization loop on an agent's
+  harness: `export --format harbor` writes the Harbor tasks sai-harness-loop measures on; sai-eval-set's typed checks
+  are scored for the first time, so a harness change can be measured.
 - [NeMo Helix](https://docs.nvidia.com/nemo-helix/documentation/evaluate-models/dataset-driven-vs-task-driven-evaluation)
   runs evaluations; its retrieval evaluation reads a BEIR fileset, as `export --format beir` writes one.
 - [rag-eval](https://github.com/NVIDIA-AI-Blueprints/rag/tree/main/scripts/eval), the RAG Blueprint's evaluation, scores
@@ -113,10 +149,15 @@ skills/
     SKILL.md        what the agent does, step by step, and its rules
     references/     the plan, cases, sheets, labelling guide, checklist, exports and the vn-legal pack
     engine/         sai-evalset, a Python package (init to export), with its tests
+  sai-harness-loop/
+    SKILL.md        what the agent does, step by step, and its rules
+    references/     contracts (file and data formats), keep rule, on-prem running, settings
+    engine/         sai-loop, a Python package (init, verify, card, scan, compare, accept, etc.), with its tests
 examples/
   traces/           synthetic trace exports to try sai-trace-review on
   make_examples.py  how they were made
   legal-agent/      a made-up legal agent's exports, questions, inputs and drafts, and a walkthrough for sai-eval-set
+  deepagents-legal/ a LangChain Deep Agents legal assistant with environment and Harbor tasks for sai-harness-loop
 ```
 
 ## Contributing
@@ -135,6 +176,7 @@ and adding a skill.
   `show`. The skill keeps them out of what the agent writes.
 - Whether a trace shows the need for an NVIDIA stack is the agent's judgment: `check` holds the catalog's ids, shape
   and words, not the fit.
+- `compass-input` bundles mask by default; residual risk is documented. The control is the endpoint's clearance.
 
 ### sai-eval-set
 
@@ -142,20 +184,38 @@ and adding a skill.
   passes the masker. The verbatim rule and the agent's own writing keep it out.
 - The engine writes and reads the sheets with openpyxl: before the first real round, open one in the spreadsheet app
   your experts use, save it, and `merge` it back once.
-- Typed checks (`must_contain`, `tool_called` and the rest) are defined, built and exported, but the engine has no
-  reference scorer for them: your runner scores them as references/cases.md defines them.
+- Typed checks (`must_contain`, `tool_called` and the rest) are defined, built and exported. For qa cases, the Harbor
+  verifier scores them; for other case kinds, your runner scores them as references/exports.md defines them. Task
+  behavior (not gated by any check) is not judged (`behavior_unchecked`).
 - One domain pack beyond `generic` so far, `vn-legal`: CONTRIBUTING.md says how to add one.
+
+### sai-harness-loop
+
+- The engine runs no model, Harbor, or Compass: you do, and report back what they scored and learned.
+- The keep rule holds only on the test split, applied to summaries `sai-loop summarize` registered. Changes to what
+  freezes (tasks, verifiers, ETHOS, suite rules) end the run: fix the eval and start a new `init`.
+- One lever per candidate; no task id or expected value goes into the agent. The experimenter never sees a judged task.
+- Traces and trajectories hold your users' words: Compass and your model endpoint see them unmasked. Use endpoints your
+  organisation has cleared for this data.
 
 ## Status
 
-- `sai-trace-review` comes from the trace reviews NVIDIA has run on partners' agents, ported to run on plain files.
-- The engine's tests pass: `cd skills/sai-trace-review/engine && uv run pytest -q`.
-- Verified with fresh agents on synthetic traces: each followed the skill to a report that passes `check` with no
-  errors, without opening a raw trace file.
-- `sai-eval-set`'s engine's tests pass: `cd skills/sai-eval-set/engine && uv run pytest -q`; the legal-agent example
-  runs end to end to a passed gate. Its SKILL.md is verified with fresh agents on three scenarios: a multi-turn set
-  to a passed gate, a request to label the cases themselves (refused, sheets issued), and users' questions "exactly as
-  typed" (clean ones kept, the rest rewritten and named).
+**Verified facts (2026-11-28):**
+- NeMo Relay 0.11.2 (2026-11-20 stable) and 1.0.0-rc.1 (2026-11-25 pre-release): maintained Deep Agents integration
+  (observability) and pii_redaction plugin (safety).
+- NeMo Compass v0.2.2 (research preview): reads Langfuse v3/v4 exports and other loaders; no automatic redaction.
+- NeMo Eval Author (research preview), Harbor v0.27.0, Fabric v0.7.0 with Deep Agents adapter.
+- Real Harbor 0.27.0 on the example's tasks: oracle 18/18, nop 0/18. Compass 0.2.2 reads the masked bundles.
+
+**Tests:**
+- `sai-trace-review` engine suite passes; the engine works on synthetic traces. Verified with fresh agents on examples
+  to reports that pass `check` with no errors, without opening raw trace files.
+- `sai-eval-set` engine suite passes; the legal-agent example runs end to end to a passed gate. Verified with fresh
+  agents on three scenarios: multi-turn sets to passed gates, label-themselves requests (refused, sheets issued), and
+  users' questions "exactly as typed" (clean ones kept, rest rewritten and named).
+- `sai-harness-loop` engine suite (13 commands, 775+ tests, 98% coverage) and example suite (679+ tests, Docker build,
+  real Harbor trials) pass; isolation, scan-diff, keep rule, and experimenters' folder verified. Offline commands show
+  what the loop does; live runs need a model endpoint and key.
 
 ## License
 
