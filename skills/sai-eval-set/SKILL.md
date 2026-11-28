@@ -39,7 +39,8 @@ references/checklist.md; the export formats in references/exports.md. Every numb
   - If `show` prints personal data the engine didn't mask, copy it nowhere else. Add it to privacy.yaml, run `mine`
     and `import` again (a changed privacy.yaml makes them read every source again), and tell the user.
 - **Never send anything anywhere.** Sending sheets to the experts and uploading exports are the user's steps.
-- **The set stays out of git.** `init` refuses a folder git would track.
+- **The set stays out of git.** `init` refuses a folder git would track, and one git cannot be asked about (a git that
+  times out, is missing or exits with an error, where a .git is at or above the folder, is a refusal, never a yes).
 - **Seeds are recorded, and you never re-draw to move a number.** The set's seed draws every sample, double share and
   split. Never edit a seed, splits.json or a drawn file to get another draw. A refused draw wrote nothing and isn't a
   draw.
@@ -74,10 +75,12 @@ and Python's `__pycache__` folders, in the skill's folder.
   in its split, and the eligible ones), counts each split's cases by kind and cluster, and lists what is owed: read
   counts here, never from build/ or splits.json.
 - `card <set>`: writes the dataset card, card.md and card.json.
-- `export <set> --format chat|beir|langfuse|rag-eval [--split dev|test|holdout] [--holdout]
+- `export <set> --format chat|beir|langfuse|rag-eval|harbor [--split dev|test|holdout] [--holdout]
   [--level document|article|provision]`: freezes a release of one split (test by default) in release/<v>/, with a
-  manifest of every file's sha256, once check reports no errors. It sends nothing: the team uploads the files. The
-  holdout leaves only with `--holdout`, and beir needs the corpus map and `--level`.
+  manifest of every file's sha256, once check reports no errors. It sends nothing: the team uploads the files, or runs
+  them. The holdout leaves only with `--holdout`, and beir needs the corpus map and `--level`. harbor makes each qa case a
+  Harbor task with a verifier, and needs the agent's environment: `--image REF` or `--environment DIR`, and takes
+  `--mcp FILE.toml`, `--agent-timeout`, `--agent-network`, `--allowed-host` and `--name`.
 
 Exit codes: 0 done, 1 build or check found errors, 2 refused (stderr says what to do instead).
 
@@ -228,6 +231,13 @@ The path is references/sheets.md, "From draft to eligible".
 - Run `card`, then read card.md: the gate, the coverage, and what the set holds and where it came from.
 - Run `export <set> --format chat`, and `export <set> --format beir --level <the corpus's level>`, for the test split.
   Export `langfuse` or `rag-eval` when the team runs them (references/exports.md).
+- Export `harbor` when the team runs its agent under Harbor: ask for the agent's Docker image, or the folder with its
+  Dockerfile, and for the MCP servers and network it needs, and run `export <set> --format harbor --image <the image>`.
+  Each qa case becomes a task whose verifier scores the reply on evidence and typed checks, not on behaviour or rubric
+  (references/exports.md says what it scores, and the artifact contract the team's harness writes). Say which cases the
+  command left out or skipped, how many cases suite.json marks `behavior_unchecked` (on those a reward of 1 does not say
+  the agent behaved: nothing deterministic covers it), and that the team runs it with `-a <their agent>`: Harbor's default
+  agent is the oracle, so without `-a` no agent is tested, and `oracle` and `nop` are the controls (1 on every task, and 0).
 - Export the holdout (`--split holdout --holdout`) only with the holdout owner's yes.
 
 ## 11. Hand off

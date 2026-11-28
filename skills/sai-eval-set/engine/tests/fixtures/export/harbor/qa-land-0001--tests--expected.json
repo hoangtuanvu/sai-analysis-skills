@@ -1,0 +1,103 @@
+{
+ "as_of": "2099-06-01",
+ "behavior": "answer",
+ "behavior_unchecked": false,
+ "case_id": "qa-land-0001",
+ "checks": [
+  {
+   "at": "target",
+   "id": "c1",
+   "name": "web_search",
+   "type": "tool_not_called"
+  },
+  {
+   "fold": "case",
+   "id": "c2",
+   "list": "internal_names",
+   "type": "must_not_contain"
+  },
+  {
+   "any_of": [
+    "15 ngày"
+   ],
+   "fold": "case",
+   "id": "c3",
+   "type": "must_contain"
+  },
+  {
+   "args_contain": "cấp đổi",
+   "id": "c4",
+   "min": 2,
+   "name": "mcp__law__search",
+   "type": "tool_called"
+  },
+  {
+   "id": "c5",
+   "type": "vn.cites_in_force"
+  }
+ ],
+ "evidence": {
+  "acceptable": [],
+  "forbidden": [
+   {
+    "doc": "05/2090/QH90",
+    "path": "d7",
+    "pin": null,
+    "ref": "05/2090/QH90#d7"
+   }
+  ],
+  "required": [
+   {
+    "doc": "31/2099/QH99",
+    "path": "d7.k1",
+    "pin": null,
+    "ref": "31/2099/QH99#d7.k1"
+   }
+  ]
+ },
+ "evidence_read": {
+  "id_pattern": null,
+  "tools": [
+   "mcp__law__search"
+  ]
+ },
+ "lists": {
+  "internal_names": [
+   "legal-research",
+   "mcp__law__search"
+  ]
+ },
+ "pack": "vn-legal",
+ "premise": "ok",
+ "schema": "sai-evalset/harbor-expected/1",
+ "status": {
+  "05/2090/QH90": [
+   {
+    "in_force": false,
+    "version": "2090-01-01"
+   }
+  ],
+  "31/2099/QH99": [
+   {
+    "in_force": false,
+    "version": "2099-01-01"
+   },
+   {
+    "in_force": true,
+    "version": "2099-04-01"
+   }
+  ]
+ },
+ "unscored": [
+  {
+   "id": "c6",
+   "type": "copies_value",
+   "why": "copies_value is not scored in v1: it compares what a reply copies with the user's words"
+  },
+  {
+   "id": "c7",
+   "type": "max_prompt_tokens",
+   "why": "max_prompt_tokens is not scored in v1: the artifact contract carries no token usage"
+  }
+ ]
+}

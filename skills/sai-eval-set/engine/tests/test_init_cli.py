@@ -57,6 +57,18 @@ def test_init_refuses_tracked_folder(tmp_path):
     assert init(tmp_path / "eval-sets" / "a").returncode == 0
 
 
+def test_init_refuses_when_git_cannot_say_whether_it_would_track_the_folder(tmp_path):
+    """Exit 2, saying why and what to do: a set holds masked user text, and a git that fails must not read as a no."""
+    (tmp_path / "repo" / ".git").mkdir(parents=True)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "git").write_text("#!/bin/sh\nexit 128\n", encoding="utf-8")
+    (tmp_path / "bin" / "git").chmod(0o755)
+    env = {**ENV, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{ENV['PATH']}"}
+    run = cli("init", tmp_path / "repo" / "set", "--pack", "vn-legal", "--label", "Synthetic set", env=env)
+    assert run.returncode == 2 and "git can't say" in run.stderr and "outside any repository" in run.stderr
+    assert not (tmp_path / "repo" / "set").exists()
+
+
 def test_init_refuses_personal_folder_name(tmp_path):
     run = init(tmp_path / "session_0912345678")
     assert run.returncode == 2 and "rename" in run.stderr and "0912345678" not in run.stderr

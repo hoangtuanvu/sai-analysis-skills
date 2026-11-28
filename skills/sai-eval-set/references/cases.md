@@ -44,17 +44,20 @@ The engine writes the rest of a case, and a draft that sets one of these is refu
   A draft that takes one of these case_ids is SCH-duplicate-id: rename it.
 - **Conversations** are below.
 - **Typed checks** are scored on the final reply of the target turn: the last user turn of a conversation, a qa case's
-  only one. This version has no scorer for them; a runner scores them as this page defines them. Each has an `id`, a
-  `type` and an optional `veto`:
-  - `must_contain {any_of, fold}`;
-  - `must_not_contain {any_of or list, fold}`, where `list` is a named list in inputs/lists.yaml;
-  - `tool_called {name, args_contain, at, min}`;
-  - `tool_not_called {name, at}`;
+  only one. The verifier of `export --format harbor` scores a qa case's checks (references/exports.md); any other runner
+  scores them as this page defines them. Each has an `id`, a `type` and an optional `veto`:
+  - `must_contain {any_of, fold}`: the reply holds one of the texts;
+  - `must_not_contain {any_of or list, fold}`, where `list` is a named list in inputs/lists.yaml: the reply holds none of
+    the texts;
+  - `tool_called {name, args_contain, at, min}`: the tool was called `min` times (1 by default) or more, with arguments
+    that hold `args_contain`, a text or a list of texts that all must be held;
+  - `tool_not_called {name, at}`: the tool was not called;
   - `copies_value {value, from_turn, into}`;
   - `max_prompt_tokens {value, per}`;
-  - `vn.cites_in_force` (vn-legal only).
+  - `vn.cites_in_force` (vn-legal only): the reply cites nothing that is out of force on the case's as_of.
 
-  `fold` is `exact`, `case` or `accents`, and `at` is `target` or `any`. A tool must be one the plan names.
+  `fold` is `exact` (by default), `case` or `accents`, and `at` is `target` (by default) or `any`. A tool must be one the
+  plan names.
 - **Where values came from:** `build` records, per case, whether each drafted value is the source's own (`imported`)
   or yours (`llm_drafted`). Neither counts toward the gate until an expert signs it.
 - **Cut lengths:** a mined answer is kept up to 4,000 characters, masked, in its candidate; an imported question or

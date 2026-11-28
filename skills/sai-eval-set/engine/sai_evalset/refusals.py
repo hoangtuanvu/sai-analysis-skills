@@ -8,6 +8,10 @@ REFUSALS: dict[str, str] = {
     "folder-not-empty": "{path} isn't empty: choose a new folder for the set",
     "folder-tracked": "{path} is inside a git work tree and not ignored: add it to .gitignore, or choose a folder "
                       "outside the repository",
+    "git-unknown": "git can't say whether it would track {path} ({why}): a set holds masked user text and must stay out of "
+                   "git, so make git answer there (`git status` shows what it objects to; if it objects to the "
+                   "repository's owner, `git config --global --add safe.directory <the repository>`), or choose a folder "
+                   "outside any repository",
     "unknown-pack": "there is no pack {pack}: the packs are {packs}",
     "not-a-set": "{path} holds no set.json: make the set with `sai-evalset init` first",
     "set-schema": "{path} was made by another version of sai-evalset (schema {schema}): use that version, or make "
@@ -55,6 +59,8 @@ REFUSALS: dict[str, str] = {
     "no-corpus-map": "beir needs inputs/corpus_map.csv: add it with `inputs --kind corpus_map`",
     "beir-unmapped": "{n} required or acceptable refs have no corpus id at --level {level}: add them to the corpus map, "
                      "or export at --level document",
+    "harbor-options": "release {release} already holds harbor/{name}, made with other options ({differs}): a frozen "
+                      "release never changes, so export under another --name, or give the options it was made with",
 }
 
 

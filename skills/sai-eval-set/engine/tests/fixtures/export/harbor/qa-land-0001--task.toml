@@ -1,0 +1,36 @@
+schema_version = "1.4"
+artifacts = []
+
+[task]
+name = "synthetic/qa-land-0001"
+description = "sai-evalset case qa-land-0001 (qa, answer): the test split of release v1 of Synthetic"
+keywords = ["sai-evalset", "vn-legal", "answer", "land"]
+
+[metadata]
+case_id = "qa-land-0001"
+release = "v1"
+split = "test"
+behavior = "answer"
+premise = "ok"
+persona = "citizen"
+domain = "land"
+job = "ask"
+as_of = "2099-06-01"
+as_of_mode = "now"
+label_origin = "human_adjudicated"
+cluster = "c-479de31a46"
+
+[agent]
+timeout_sec = 600.0
+network_mode = "public"
+
+[verifier]
+timeout_sec = 120.0
+environment_mode = "separate"
+
+[verifier.environment]
+network_mode = "no-network"
+
+[environment]
+docker_image = "python:3.12-slim"
+network_mode = "public"

@@ -13,11 +13,12 @@ import os
 import re
 import subprocess
 import unicodedata
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from . import __version__
@@ -54,10 +55,12 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def atomic_write(path: Path, data: bytes) -> None:
+def atomic_write(path: Path, data: bytes, executable: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     temp.write_bytes(data)
+    if executable:
+        temp.chmod(0o755)
     os.replace(temp, path)
 
 
@@ -69,17 +72,41 @@ def dumps_jsonl(records: Iterable[Mapping]) -> bytes:
     return "".join(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n" for record in records).encode("utf-8")
 
 
-def _git(folder: Path, *args: str) -> subprocess.CompletedProcess | None:
+GIT_TIMEOUT = 20                 # seconds a call to git may take
+
+
+class GitAnswer(NamedTuple):
+    """What a call to git came to: its exit code and what it printed, or, where it never finished, no code and why."""
+    code: int | None
+    out: str = ""
+    why: str | None = None
+
+
+def _git(folder: Path, *args: str) -> GitAnswer:
     try:
-        return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, timeout=20,
+        done = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True, timeout=GIT_TIMEOUT,
                               check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+    except subprocess.TimeoutExpired:
+        return GitAnswer(None, why=f"it timed out after {GIT_TIMEOUT:g} seconds")
+    except OSError:
+        return GitAnswer(None, why="git isn't installed or can't be run")
+    return GitAnswer(done.returncode, done.stdout)
+
+
+def _repository_above(path: Path) -> bool:
+    """Whether a .git (a folder, or the file a worktree or a submodule has) is at or above `path`, where `path` really is:
+    a folder reached through a link lives where the link leads."""
+    real = path.resolve()
+    return any((folder / ".git").exists() for folder in (real, *real.parents))
 
 
 def git_tracked(path: Path) -> bool:
-    """Whether git would track `path`: inside a work tree, and not ignored (read as a file or as a folder). Without git,
-    or outside any work tree, it isn't."""
+    """Whether git would track `path`: inside a work tree, and not ignored (read as a file or as a folder).
+
+    A git that cannot answer is not a no. Where a .git is at or above `path`, a timeout, a git that is missing or that
+    exits with an error (128 is "dubious ownership" as well as "not a repository"), or one that answers in words this
+    does not know, is a Refusal (git-unknown): a set holds masked user text, and a repository may be public. Where no
+    .git is at or above `path`, it is not in a work tree, whatever git says."""
     path = Path(os.path.abspath(path))
     parent = path
     while not parent.exists():
@@ -87,13 +114,27 @@ def git_tracked(path: Path) -> bool:
     if not parent.is_dir():
         parent = parent.parent
     inside = _git(parent, "rev-parse", "--is-inside-work-tree")
-    if inside is None or inside.returncode != 0 or inside.stdout.strip() != "true":
+    if inside.code != 0 or inside.out.strip() not in ("true", "false"):
+        if not _repository_above(parent):
+            return False
+        why = inside.why or (f"it exited with {inside.code}" if inside.code != 0 else "it answered with something unexpected")
+        raise Refusal("git-unknown", path=path, why=why)
+    if inside.out.strip() == "false":
         return False
     for form in (str(path), str(path) + os.sep):
-        ignored = _git(parent, "check-ignore", "-q", form)
-        if ignored is not None and ignored.returncode == 0:
+        ignored = _git(parent, "check-ignore", "-q", form)       # 0: ignored, 1: not ignored, anything else: an error
+        if ignored.code == 0:
             return False
+        if ignored.code != 1:
+            raise Refusal("git-unknown", path=path, why=ignored.why or f"it exited with {ignored.code}")
     return True
+
+
+def ensure_untracked(path: Path) -> None:
+    """Refuse a folder git would track (folder-tracked) or cannot be asked about (git-unknown): what an engine writes
+    there is masked text from a team's own logs and question sets."""
+    if git_tracked(path):
+        raise Refusal("folder-tracked", path=path)
 
 
 def check_label(text: object, masker: Masker | None = None) -> str:
@@ -132,8 +173,7 @@ class Workspace:
         if found:
             raise Refusal("name-personal", what="the set's folder name", kinds=", ".join(sorted({k for k, _ in found})))
         label = check_label(label, chosen.masker())
-        if git_tracked(root):
-            raise Refusal("folder-tracked", path=root)
+        ensure_untracked(root)
         data = {"created": today.isoformat(), "derived": {}, "engine": __version__, "label": label,
                 "pack": {"id": chosen.id, "version": chosen.version}, "schema": SCHEMA, "seed": seed,
                 "set": root.name, "sources": []}
@@ -286,6 +326,16 @@ class Workspace:
         atomic_write(self.root / rel, data)
         self.data["derived"][rel] = sha256_bytes(data)
         self.save()
+
+    def write_derived_many(self, files: Mapping[str, bytes], executable: Collection[str] = ()) -> None:
+        """write_derived for many files, the record saved once: a Harbor export writes thousands. The files named in
+        `executable` are written executable (a Dockerfile that runs ./run.sh needs the bit the file had)."""
+        try:
+            for rel, data in files.items():
+                atomic_write(self.root / rel, data, executable=rel in executable)
+                self.data["derived"][rel] = sha256_bytes(data)
+        finally:
+            self.save()
 
     def changed_derived(self) -> list[str]:
         changed = []

@@ -28,3 +28,6 @@ SPLIT_SHARE_TOLERANCE_PP = 5     # and when a split is more points than this off
 CELL_MAX_CHARS = 32_000         # a sheet's cell holds this much; a longer history goes to the Turns tab, cut there
 EVIDENCE_BLANK_ROWS = 3          # blank Evidence rows after each case's references, for references an expert adds
 LANGFUSE_ID_MAX = 255            # a Langfuse dataset item's id: the label's slug is cut to fit
+HARBOR_ENV_MAX_FILES = 200       # a harbor export copies the agent's environment folder into every task: at most this many files
+HARBOR_ENV_MAX_BYTES = 8 * 1024 * 1024   # and this many bytes: more belongs in the agent's image
+HARBOR_TIMEOUT_MAX = 86_400      # the agent's timeout, in seconds: a day

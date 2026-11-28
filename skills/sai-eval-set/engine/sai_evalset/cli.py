@@ -23,6 +23,7 @@ from .card import card
 from .check import check
 from .corpus import parse_corpus_map
 from .exports import FORMATS, LEVELS, export, format_folder
+from .exports.harbor import NETWORKS, HarborOptions
 from .imports import FIELDS, import_table
 from .mine import mine
 from .model import SPLITS
@@ -112,6 +113,20 @@ def _parser() -> argparse.ArgumentParser:
     exporter.add_argument("--holdout", action="store_true", help="let the holdout leave its custody: only if its owner "
                                                                  "agreed")
     exporter.add_argument("--level", choices=LEVELS, help="beir: the unit your corpus.jsonl holds")
+    exporter.add_argument("--image", help="harbor: the agent's Docker image, the environment of every task (this or "
+                                          "--environment)")
+    exporter.add_argument("--environment", type=Path, help="harbor: a folder with the agent's Dockerfile, copied into "
+                                                          "every task but for build junk and what its .dockerignore "
+                                                          "excludes (this or --image)")
+    exporter.add_argument("--mcp", type=Path, help="harbor: a TOML file of [[mcp_servers]] the agent may use")
+    exporter.add_argument("--agent-timeout", type=float, help="harbor: the agent's time to answer, in seconds "
+                                                              "(default 600)")
+    exporter.add_argument("--agent-network", choices=NETWORKS, help="harbor: the agent's network while it runs "
+                                                                    "(default public)")
+    exporter.add_argument("--allowed-host", action="append", dest="allowed_hosts", metavar="HOST",
+                          help="harbor: a host the agent may reach, with --agent-network allowlist (repeat it)")
+    exporter.add_argument("--name", help="harbor: the suite's name, its folder release/<v>/harbor/<name>/ (default: "
+                                         "default)")
     return parser
 
 
@@ -122,11 +137,36 @@ def _card(args: argparse.Namespace) -> int:
     return 0
 
 
+def _harbor_options(args: argparse.Namespace) -> HarborOptions | None:
+    """The harbor options the command line gives: None when it gives none, and the format isn't harbor (export refuses a
+    harbor option beside another format)."""
+    given = (args.image, args.environment, args.mcp, args.agent_timeout, args.agent_network, args.name)
+    if args.format != "harbor" and not any(value is not None for value in given) and not args.allowed_hosts:
+        return None
+    return HarborOptions(name="default" if args.name is None else args.name, image=args.image,
+                         environment=args.environment, mcp=args.mcp,
+                         agent_timeout=600.0 if args.agent_timeout is None else args.agent_timeout,
+                         agent_network=args.agent_network or "public", allowed_hosts=tuple(args.allowed_hosts or ()))
+
+
 def _export(args: argparse.Namespace) -> int:
     ws = Workspace.open(args.set)
-    done = export(ws, fmt=args.format, split=args.split, holdout=args.holdout, level=args.level)
-    print(f"wrote release/{done.release}/{format_folder(args.format, args.level)}/ and release/{done.release}/"
-          "manifest.json: upload them yourself")
+    options = _harbor_options(args)
+    done = export(ws, fmt=args.format, split=args.split, holdout=args.holdout, level=args.level, harbor=options)
+    folder = f"release/{done.release}/{format_folder(args.format, args.level, options.name if options else None)}"
+    if args.format != "harbor":
+        print(f"wrote {folder}/ and release/{done.release}/manifest.json: upload them yourself")
+        return 0
+    print(f"wrote {folder}/ and release/{done.release}/manifest.json: {done.tasks} task{'' if done.tasks == 1 else 's'}; "
+          f"run an agent on them with `harbor run -p {folder}/tasks -a <agent>`")
+    print("controls: -a oracle must score 1 on every task and -a nop 0; Harbor's default agent is the oracle, so a run "
+          "without -a tests no agent")
+    for item in done.left_out:
+        print(f"left out {item['case_id']}: {item['why']}")
+    prefix = f"{folder.split('/', 2)[2]}: "
+    counts = [f"{key[len(prefix):]} {n}" for key, n in done.skipped.items() if key.startswith(prefix)]
+    if counts:
+        print(f"skipped: {', '.join(counts)}")
     return 0
 
 
