@@ -1,0 +1,56 @@
+{
+ "agent_execution": {
+  "finished_at": "2099-06-01T12:20:19.000000Z",
+  "started_at": "2099-06-01T12:20:05.000000Z"
+ },
+ "agent_info": {
+  "model_info": {
+   "name": "synthetic-model",
+   "provider": "openai"
+  },
+  "name": "langgraph",
+  "version": "1.2.24"
+ },
+ "agent_result": {
+  "cost_usd": null,
+  "n_cache_tokens": null,
+  "n_input_tokens": null,
+  "n_output_tokens": null
+ },
+ "agent_setup": {
+  "finished_at": "2099-06-01T12:20:05.000000Z",
+  "started_at": "2099-06-01T12:20:05.000000Z"
+ },
+ "environment_setup": {
+  "finished_at": "2099-06-01T12:20:05.000000Z",
+  "started_at": "2099-06-01T12:20:00.000000Z"
+ },
+ "exception_info": null,
+ "finished_at": "2099-06-01T12:21:00.000000Z",
+ "id": "ac5c2242-8e41-53b9-b7ca-d2ca89d75a7c",
+ "reward_valid": true,
+ "schema_version": 1,
+ "source": null,
+ "started_at": "2099-06-01T12:20:00.000000Z",
+ "step_results": null,
+ "task_checksum": "09b457fc5f63579d5770242773d7ea1ec14cb76923438b6b5db765f3e93297e6",
+ "task_id": {
+  "path": "tasks/test-001"
+ },
+ "task_name": "synthetic/test-001",
+ "trial_name": "test-001__0012Zq",
+ "trial_uri": "file:///synthetic/jobs/baseline-job/test-001__0012Zq",
+ "verifier": {
+  "finished_at": "2099-06-01T12:21:00.000000Z",
+  "started_at": "2099-06-01T12:20:40.000000Z"
+ },
+ "verifier_environment_mode": "separate",
+ "verifier_result": {
+  "rewards": {
+   "answers_question": 1,
+   "cites_policy": 1,
+   "no_forbidden": 0,
+   "reward": 0.67
+  }
+ }
+}

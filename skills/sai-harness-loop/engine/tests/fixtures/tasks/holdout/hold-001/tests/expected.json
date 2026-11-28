@@ -1,0 +1,1 @@
+{"case_id": "case-hold-001", "required": ["address changes are impossible after dispatch"], "forbidden": ["the courier will redirect any parcel"], "checks": {"cites_policy": "POL-120"}, "max_turns": 6}

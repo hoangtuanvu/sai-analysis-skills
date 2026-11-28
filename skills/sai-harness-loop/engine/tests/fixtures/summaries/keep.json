@@ -1,0 +1,130 @@
+{
+ "arm": "A",
+ "job": "job-A",
+ "missing": 0,
+ "schema": "sai-loop/summary/1",
+ "split": "test",
+ "suite_sha256": "4230311e023d8912376ba971467e76a142ab3ccceebc196149b49a4148345027",
+ "trials": [
+  {
+   "attempt": 1,
+   "checks": {
+    "answers_question": true,
+    "cites_policy": true,
+    "no_forbidden": true
+   },
+   "duration_s": 10.0,
+   "reward": 1.0,
+   "task": "test-001",
+   "tokens": {
+    "cached": 100,
+    "input": 900,
+    "output": 250
+   },
+   "tool_calls": 3,
+   "turns": 2,
+   "void": false,
+   "void_reason": null
+  },
+  {
+   "attempt": 1,
+   "checks": {
+    "answers_question": true,
+    "cites_policy": true,
+    "no_forbidden": true
+   },
+   "duration_s": 11.0,
+   "reward": 1.0,
+   "task": "test-002",
+   "tokens": {
+    "cached": 150,
+    "input": 950,
+    "output": 260
+   },
+   "tool_calls": 4,
+   "turns": 3,
+   "void": false,
+   "void_reason": null
+  },
+  {
+   "attempt": 2,
+   "checks": {
+    "answers_question": true,
+    "cites_policy": true,
+    "no_forbidden": true
+   },
+   "duration_s": 12.0,
+   "reward": 1.0,
+   "task": "test-002",
+   "tokens": {
+    "cached": 200,
+    "input": 1000,
+    "output": 300
+   },
+   "tool_calls": 4,
+   "turns": 3,
+   "void": false,
+   "void_reason": null
+  },
+  {
+   "attempt": 1,
+   "checks": {
+    "answers_question": false,
+    "cites_policy": true,
+    "no_forbidden": false
+   },
+   "duration_s": 20.0,
+   "reward": 0.33,
+   "task": "test-003",
+   "tokens": {
+    "cached": 400,
+    "input": 1200,
+    "output": 500
+   },
+   "tool_calls": 7,
+   "turns": 5,
+   "void": false,
+   "void_reason": null
+  },
+  {
+   "attempt": 2,
+   "checks": {
+    "answers_question": false,
+    "cites_policy": false,
+    "no_forbidden": false
+   },
+   "duration_s": 22.0,
+   "reward": 0.0,
+   "task": "test-003",
+   "tokens": {
+    "cached": 500,
+    "input": 1300,
+    "output": 450
+   },
+   "tool_calls": 8,
+   "turns": 6,
+   "void": false,
+   "void_reason": null
+  },
+  {
+   "attempt": 2,
+   "checks": {
+    "answers_question": true,
+    "cites_policy": true,
+    "no_forbidden": true
+   },
+   "duration_s": 14.0,
+   "reward": 1.0,
+   "task": "test-001",
+   "tokens": {
+    "cached": 300,
+    "input": 1100,
+    "output": 350
+   },
+   "tool_calls": 5,
+   "turns": 4,
+   "void": false,
+   "void_reason": null
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+name: helpdesk-agent
+model: synthetic-model-a
+temperature: 0.2
+context:
+  summarize_after_turns: 12
+system_prompt: |
+  You are a help desk agent for an online shop.
+  Answer from the policy documents only, and say so when they do not cover the question.
+  Ask one clarifying question when the request is ambiguous.
+subagents:
+  - name: policy-lookup
+    description: Finds the policy clause that applies to a request.
+    system_prompt: Search the policy folder and quote the clause you found.

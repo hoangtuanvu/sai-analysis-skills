@@ -1,0 +1,1 @@
+{"case_id": "case-hold-002", "required": ["invoices can be reissued within 30 days of payment"], "forbidden": ["invoices cannot be changed"], "checks": {"cites_policy": "POL-510"}, "max_turns": 6}

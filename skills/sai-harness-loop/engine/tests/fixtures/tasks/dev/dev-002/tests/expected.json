@@ -1,0 +1,1 @@
+{"case_id": "case-dev-002", "required": ["gift cards are not redeemable for cash"], "forbidden": ["cash back is available"], "checks": {"cites_policy": "POL-305"}, "max_turns": 6}

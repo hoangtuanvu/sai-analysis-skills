@@ -1,0 +1,43 @@
+[project]
+name = "sai-loop"
+version = "0.1.0"
+description = "Keep or drop each change to an AI agent's harness, measured on frozen tasks: the engine of the sai-harness-loop skill"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+sai-loop = "sai_loop.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "sai_loop"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib"
+markers = [
+    "strict_ledger: the loop fixture registers no summary in the ledger for the test, which sees the gate as a person does",
+    "strict_roles: the loop fixture gives no --by to the person's steps for the test, which sees the requirement as a person does",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["sai_loop"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-cov>=5",
+]

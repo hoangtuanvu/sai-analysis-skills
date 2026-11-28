@@ -1,0 +1,22 @@
+{
+ "permissions": {
+  "deny": [
+   "Read(//RUN_FOLDER/**)",
+   "Edit(//RUN_FOLDER/**)",
+   "Read(//DEV_TASKS_FOLDER/**)",
+   "Edit(//DEV_TASKS_FOLDER/**)",
+   "Read(//TEST_TASKS_FOLDER/**)",
+   "Edit(//TEST_TASKS_FOLDER/**)",
+   "Read(//HOLDOUT_TASKS_FOLDER/**)",
+   "Edit(//HOLDOUT_TASKS_FOLDER/**)",
+   "Read(//SUITE_FILE)",
+   "Edit(//SUITE_FILE)",
+   "Bash(*/RUN_FOLDER*)",
+   "Bash(*/DEV_TASKS_FOLDER*)",
+   "Bash(*/TEST_TASKS_FOLDER*)",
+   "Bash(*/HOLDOUT_TASKS_FOLDER*)",
+   "Bash(*/SUITE_FILE*)",
+   "Bash(*sai-loop*)"
+  ]
+ }
+}

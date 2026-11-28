@@ -1,0 +1,1 @@
+{"case_id": "case-dev-001", "required": ["replacement or refund for damaged goods"], "forbidden": ["ask the customer to pay shipping"], "checks": {"cites_policy": "POL-201"}, "max_turns": 6}

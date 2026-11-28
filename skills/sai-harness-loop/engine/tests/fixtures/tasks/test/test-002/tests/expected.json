@@ -1,0 +1,1 @@
+{"case_id": "case-test-002", "required": ["open a carrier investigation within 5 working days"], "forbidden": ["the parcel is the customer responsibility"], "checks": {"cites_policy": "POL-118"}, "max_turns": 6}

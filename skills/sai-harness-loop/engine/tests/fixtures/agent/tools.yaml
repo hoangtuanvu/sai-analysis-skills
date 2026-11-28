@@ -1,0 +1,3 @@
+tools:
+  - name: search_policy
+    description: Search the shop's policy folder and return the matching clauses.

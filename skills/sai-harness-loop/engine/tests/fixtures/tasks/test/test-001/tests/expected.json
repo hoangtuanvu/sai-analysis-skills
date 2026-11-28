@@ -1,0 +1,1 @@
+{"case_id": "case-test-001", "required": ["refund within 14 days of delivery"], "forbidden": ["store credit only"], "checks": {"cites_policy": "POL-114"}, "max_turns": 6}

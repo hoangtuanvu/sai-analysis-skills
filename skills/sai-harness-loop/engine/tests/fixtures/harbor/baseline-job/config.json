@@ -1,0 +1,12 @@
+{
+ "agents": [
+  {
+   "base_url": "http://models.example:8000/v1",
+   "model_name": "synthetic-model",
+   "name": "langgraph"
+  }
+ ],
+ "job_name": "synthetic-baseline-job",
+ "n_attempts": 2,
+ "schema_version": 1
+}

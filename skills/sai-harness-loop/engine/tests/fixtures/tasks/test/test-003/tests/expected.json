@@ -1,0 +1,1 @@
+{"case_id": "case-test-003", "required": ["warranty covers batteries for twelve months only"], "forbidden": ["lifetime warranty on batteries"], "checks": {"cites_policy": "POL-402"}, "max_turns": 6}

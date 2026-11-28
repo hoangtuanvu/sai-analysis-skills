@@ -1,0 +1,13 @@
+{
+  "schema": "sai-loop/suite/1",
+  "name": "synthetic-helpdesk",
+  "tasks": [
+    {"id": "dev-001", "case_id": "case-dev-001", "split": "dev"},
+    {"id": "dev-002", "case_id": "case-dev-002", "split": "dev"},
+    {"id": "test-001", "case_id": "case-test-001", "split": "test"},
+    {"id": "test-002", "case_id": "case-test-002", "split": "test"},
+    {"id": "test-003", "case_id": "case-test-003", "split": "test"},
+    {"id": "hold-001", "case_id": "case-hold-001", "split": "holdout"},
+    {"id": "hold-002", "case_id": "case-hold-002", "split": "holdout"}
+  ]
+}

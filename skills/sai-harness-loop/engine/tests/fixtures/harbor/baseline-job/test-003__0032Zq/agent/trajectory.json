@@ -1,0 +1,181 @@
+{
+ "agent": {
+  "model_name": "synthetic-model",
+  "name": "langgraph",
+  "version": "1.2.24"
+ },
+ "final_metrics": {
+  "total_cached_tokens": 500,
+  "total_completion_tokens": 450,
+  "total_prompt_tokens": 1300,
+  "total_steps": 7
+ },
+ "schema_version": "ATIF-v1.8",
+ "steps": [
+  {
+   "message": "Task text. SECRET-TASK-CONTENT",
+   "source": "user",
+   "step_id": 1
+  },
+  {
+   "llm_call_count": 1,
+   "message": "Answer 0. SECRET-TASK-CONTENT",
+   "observation": {
+    "results": [
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-0-0"
+     },
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-0-1"
+     }
+    ]
+   },
+   "source": "agent",
+   "step_id": 2,
+   "tool_calls": [
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-0-0"
+    },
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-0-1"
+    }
+   ]
+  },
+  {
+   "llm_call_count": 1,
+   "message": "Answer 1. SECRET-TASK-CONTENT",
+   "observation": {
+    "results": [
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-1-0"
+     },
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-1-1"
+     }
+    ]
+   },
+   "source": "agent",
+   "step_id": 3,
+   "tool_calls": [
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-1-0"
+    },
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-1-1"
+    }
+   ]
+  },
+  {
+   "llm_call_count": 1,
+   "message": "Answer 2. SECRET-TASK-CONTENT",
+   "observation": {
+    "results": [
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-2-0"
+     }
+    ]
+   },
+   "source": "agent",
+   "step_id": 4,
+   "tool_calls": [
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-2-0"
+    }
+   ]
+  },
+  {
+   "llm_call_count": 1,
+   "message": "Answer 3. SECRET-TASK-CONTENT",
+   "observation": {
+    "results": [
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-3-0"
+     }
+    ]
+   },
+   "source": "agent",
+   "step_id": 5,
+   "tool_calls": [
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-3-0"
+    }
+   ]
+  },
+  {
+   "llm_call_count": 1,
+   "message": "Answer 4. SECRET-TASK-CONTENT",
+   "observation": {
+    "results": [
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-4-0"
+     }
+    ]
+   },
+   "source": "agent",
+   "step_id": 6,
+   "tool_calls": [
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-4-0"
+    }
+   ]
+  },
+  {
+   "llm_call_count": 1,
+   "message": "Answer 5. SECRET-TASK-CONTENT",
+   "observation": {
+    "results": [
+     {
+      "content": "SECRET-TASK-CONTENT",
+      "source_call_id": "call-5-0"
+     }
+    ]
+   },
+   "source": "agent",
+   "step_id": 7,
+   "tool_calls": [
+    {
+     "arguments": {
+      "query": "SECRET-TASK-CONTENT"
+     },
+     "function_name": "search_policy",
+     "tool_call_id": "call-5-0"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "finished_at": "2099-06-01T13:00:00.000000Z",
+ "id": "00000000-0000-0000-0000-000000000001",
+ "n_total_trials": 6,
+ "schema_version": 1,
+ "started_at": "2099-06-01T12:00:00.000000Z",
+ "stats": {
+  "evals": {},
+  "n_completed_trials": 6,
+  "n_errored_trials": 0
+ },
+ "updated_at": "2099-06-01T13:00:00.000000Z"
+}
