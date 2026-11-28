@@ -1,0 +1,9 @@
+# The task environment's MCP server. `sai-evalset export <set> --format harbor --environment
+# examples/deepagents-legal/environment --mcp examples/deepagents-legal/mcp.toml` writes this entry into every task's
+# task.toml; Harbor's langgraph agent hands it to the graph as configurable["mcp_servers"], and legal_harness starts it.
+# The command is the venv the task image bakes (environment/Dockerfile), where legal_world and the corpus are.
+[[environment.mcp_servers]]
+name = "legal-world"
+transport = "stdio"
+command = "/opt/harbor-langgraph-venv/bin/python"
+args = ["-m", "legal_world", "--corpus", "/opt/legal-world/corpus"]

@@ -1,0 +1,9 @@
+# What the agent is told about its tools, and which it is offered. The baseline changes nothing.
+#
+# tools:                         # per-tool overrides of what an MCP server says
+#   get_provision:
+#     description: "..."         # replaces the tool's description
+#     parameters:
+#       provision_id: "..."      # describes one parameter
+# enabled: [search_law, get_provision, check_validity]   # an allowlist of every tool, the built-in ones too
+# blocked: [get_document]                                # never offered, and refused if called

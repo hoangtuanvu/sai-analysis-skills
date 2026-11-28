@@ -1,0 +1,14 @@
+# The legal assistant the harness-optimization loop improves. This is the baseline, kept minimal on purpose: a
+# two-sentence prompt, no skills and no tool overrides (tools.yaml), no middleware. One planted flaw is in here: the
+# subagent below is described in nearly the words of the general-purpose subagent Deep Agents adds to every agent, so
+# the model cannot tell when to use which.
+name: legal-assistant
+system_prompt: |
+  You are a legal assistant. Answer the user's question using the law tools.
+subagents:
+  - name: legal-researcher
+    description: >-
+      Research agent for complex legal questions: searches the law and reads provisions. Use it when you are
+      searching for a provision and are not confident that you will find the right match in the first few tries.
+    system_prompt: |
+      Search the law for the provisions that answer the question, and report what you find.

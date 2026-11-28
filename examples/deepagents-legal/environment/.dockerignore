@@ -1,0 +1,24 @@
+# Caches and virtualenvs: never part of an image, at any depth
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+# Whatever a developer's folder might hold that must not be baked into an image, at any depth: the `**/` is what makes a
+# pattern reach below the root of the build context (tests/test_environment.py sends nested stray files through `docker build`)
+**/.env*
+**/.git
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa*
+**/id_ed25519*
+**/id_ecdsa*
+**/.ssh
+**/.netrc
+**/.npmrc
+**/.pypirc
+**/.aws

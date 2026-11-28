@@ -1,0 +1,39 @@
+[project]
+name = "deepagents-legal-example"
+version = "0.1.0"
+description = "A reference example of the harness-optimization loop: a Deep Agents legal assistant over a made-up law corpus"
+license = "Apache-2.0"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "legal-world",
+    "legal-harness",
+]
+
+# Only the tests live here: the project itself is not a package. The two local packages are the ones
+# environment/Dockerfile bakes into the task image, installed here in editable mode.
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+legal-world = { path = "environment/world", editable = true }
+legal-harness = { path = "environment/harness", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "mypy>=1.10",
+    "types-pyyaml",
+]
+# The build backend of the two local packages, pinned with hashes into environment/build-requirements.txt, so that the
+# image build fetches nothing unpinned (pip would otherwise fetch it for each package's build, with no hash).
+build = [
+    "uv-build>=0.12,<0.13",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "--import-mode=importlib"
+markers = [
+    "docker: builds the task image (skipped when Docker is absent)",
+]

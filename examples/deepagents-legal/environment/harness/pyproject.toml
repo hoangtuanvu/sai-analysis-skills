@@ -1,0 +1,39 @@
+[project]
+name = "legal-harness"
+version = "0.1.0"
+description = "Builds a Deep Agents agent from an agent folder (agent.yaml, tools.yaml, skills, middleware) for Harbor's langgraph agent"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+# Every package the harness imports is listed, whether or not another one would install it. langchain-openai is the one
+# nothing imports: init_chat_model("openai:<id>") loads it by name.
+dependencies = [
+    "deepagents>=0.7.42,<0.8",
+    "langchain>=1.5,<2",
+    "langchain-core>=1.8,<2",
+    "langgraph>=1.2,<2",
+    "langsmith>=0.16,<1",
+    "langchain-openai>=1.8,<2",
+    "langchain-mcp-adapters>=0.3,<0.4",
+    "mcp>=1.30,<2",
+    "nemo-relay==0.11.2",
+    "pydantic>=2.14,<3",
+    "pyyaml>=6",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "legal_harness"
+module-root = ""
+
+# `mypy` from environment/harness (the tests run it: tests/test_typing.py). Every function is annotated and the bodies of
+# the annotated ones are checked.
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
