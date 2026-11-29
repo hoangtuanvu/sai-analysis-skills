@@ -111,6 +111,26 @@ def test_the_oracle_rewards_one_on_every_task_and_nop_rewards_zero(suite, tmp_pa
 CONTROLS = {"abstain": "Abstain", "echo": "Echo", "cite-all": "CiteAll"}
 
 
+def test_the_controls_run_on_tasks_that_configure_an_mcp_server(suite, tmp_path):
+    """Harbor 0.27.0 refuses to start a custom agent on a task whose task.toml configures an MCP server unless it declares
+    `capabilities.mcp_servers` (`ValueError: Agent 'sai-controls-abstain' does not support MCP servers`; oracle and nop, its utility
+    agents, ignore the servers). The deepagents-legal example's agent needs an MCP server, so every trial of every control raised there
+    until the controls declared it. The server is never started for a control: they use no tools."""
+    mcp = tmp_path / "mcp.toml"
+    mcp.write_text('[[environment.mcp_servers]]\nname = "docs"\ntransport = "stdio"\ncommand = "true"\nargs = []\n', encoding="utf-8")
+    ws = suite["tasks"].parents[4]
+    done = cli("export", ws, "--format", "harbor", "--image", IMAGE, "--mcp", mcp, "--name", "mcp", env=ENV, cwd=suite["root"])
+    assert done.returncode == 0, done.stderr
+    folder = next((ws / "release").glob("v*/harbor/mcp"))
+    assert "mcp_servers" in next((folder / "tasks").glob("*/task.toml")).read_text(encoding="utf-8")
+    jobs = tmp_path / "jobs"
+    run = harbor("run", "-p", folder / "tasks", "-a", "sai_controls:Abstain", "-k", "1", "-n", "6", "-o", jobs, "--job-name", "abstain", "-y",
+                 env={"PYTHONPATH": str(folder / "controls")})
+    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-3000:]
+    rewards, errors = trials(jobs, "abstain")
+    assert not errors and len(rewards) == len(list((folder / "tasks").iterdir())), errors[:2]
+
+
 def test_the_degenerate_controls_score_low_and_as_the_engines_verifier_says(suite, tmp_path, monkeypatch):
     """Each control runs under Harbor as a custom agent (`-a sai_controls:Abstain`, one attempt: it uses no model, so it answers
     the same every time), and every trial's reward is the one the engine's verifier gives the reply the control writes."""

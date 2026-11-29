@@ -131,8 +131,9 @@ built with `sai-eval-set` (the [walkthrough](../legal-agent/walkthrough.md) buil
    Echo passes 2 and CiteAll passes 2. Echo's: the question of `qa-docs-0001` (and of its unaccented variant) names the article it requires, so repeating
    it cites the evidence. CiteAll's: it cites a window of ten of the pool's 29 references, and the window of `qa-future-0001-unaccented` and of
    `qa-unheld-0001` holds the one provision each requires and the law it forbids is outside it, and no typed check asks for more. Each is 11 % of the judged
-   tasks, over the default floor of 10 %, so the suite is gameable and `compare` gives no verdict until the weak cases are fixed with their experts in a new
-   run: a dry run on this example gives `init` `--controls-floor 0.15`, or `compare` the person's `--without-controls`. The controls are in the
+   tasks, over the engine's default floor of 10 %, so with the default the suite is gameable and `compare` gives no verdict until the weak cases are
+   fixed with their experts in a new run. The live runner's `prepare` gives `init` `--controls-floor 0.15` for this example, for the reason under "Run it
+   live"; commands of your own give it too, or leave the default and have the person `compare --without-controls`. The controls are in the
    `sai-harness-loop` skill, step 5.
 
 3. **Run the agent under study on the tasks.** Harbor's `langgraph` agent runs the agent folder as a project; the image
@@ -229,10 +230,13 @@ request it sends, the key it uses, chat completions and not the Responses API); 
 Harbor's runner loads it; the harness type-checks (mypy, configured in `environment/harness/pyproject.toml`, run by
 `tests/test_typing.py`) and each local package lists every package it imports; and the task image, built and asked for a
 provision with its network off; and the live runner (`src/live/`): its settings file and what it refuses, the processes it
-starts and the environment each gets, `prepare` on the real engines, and `controls`, `run`, `compare` and `status` against a
-fake runner. The end-to-end test runs the whole of it through real Harbor and Docker Desktop, against a scripted endpoint on the
-host and a made-up key (`HARBOR_BIN=<harbor> uv run pytest tests/test_live_e2e.py`: ten minutes or so, the first run builds the
-image). The first run of a process that has Relay on imports for several seconds (over 20 on a cold disk): a session fixture
+starts and the environment each gets, `prepare` on the real engines, `controls`, `run`, `compare` and `status` against a
+fake runner, every argument list it gives `sai-loop` and `sai-evalset` against the engines' own parsers (no flag is abbreviated),
+and the controls' gate on `compare` (no verdict until the five are recorded, and none while the suite is gameable) on the real
+engines with a stand-in for Harbor (`tests/test_live_tour.py`). The end-to-end test runs the whole of it through real Harbor and
+Docker Desktop, against a scripted endpoint on the host and a made-up key (`HARBOR_BIN=<harbor> uv run pytest
+tests/test_live_e2e.py`: a quarter of an hour or so, the first run builds the image; `LIVE_E2E_COMPARE=1` adds the baseline on test
+and the compare gate through real Harbor, ten minutes more). The first run of a process that has Relay on imports for several seconds (over 20 on a cold disk): a session fixture
 pays for the first Relay run's imports once, before the tests that use Relay.
 
 One more check is for whoever wires the live run, and is not a test (Harbor is not a dependency here): with Harbor's
@@ -393,7 +397,8 @@ an `http://` URL to another machine would send your key in clear text, and is re
 
 ```bash
 uv run --frozen python -m live prepare                                # needs no key: the eval set, each split as Harbor tasks, a frozen run
-uv run --frozen python -m live controls                               # Harbor's oracle and nop on every task: they must score 1 and 0
+uv run --frozen python -m live controls                               # the five controls: oracle and nop on every task (1 and 0), and three agents that use no model on test
+uv run --frozen python -m live controls --by "<your role>"            # the same, and record the five with sai-loop controls: a person's step
 uv run --frozen python -m live run --arm baseline --split dev         # the agent under study on the dev tasks, 1 attempt each
 uv run --frozen python -m live run --arm baseline --split test        # and on the test tasks, 4 attempts each
 uv run --frozen python -m live status                                 # where the run is, and what it is owed
@@ -402,12 +407,17 @@ uv run --frozen python -m live compare --candidate <run>/loop/round-0/candidates
 
 - `prepare` runs the commands of the [walkthrough](../legal-agent/walkthrough.md), exports the dev, test and holdout splits as
   Harbor tasks with this example's world and MCP server and the host of `BASE_URL` as the agent's only network, and freezes them
-  with `sai-loop init`, with `agent/` and `ETHOS.md` as the baseline.
-- `controls` runs Harbor's oracle and nop on every task and has the engine summarize each job. A task the oracle cannot solve,
-  or that nop passes, is broken: the run is thrown away, not changed. Where the export ships agents that use no model
-  (`controls/`: Abstain, Echo, CiteAll) they run on test too, and a task one of them passes is named as weak. Where `sai-loop`
-  can record the five controls it shows the command, for you to take: recording is a person's step, so the runner takes it only
-  with `controls --by "<your role>"`.
+  with `sai-loop init`, with `agent/` and `ETHOS.md` as the baseline and the controls' floor sealed at 15 % (below).
+- `controls` runs the five controls and has the engine summarize each job. Harbor's oracle and nop run on every task of every
+  split: a task the oracle cannot solve, or that nop passes, is broken, and the run is thrown away, not changed. On test, one attempt
+  each, run the three agents that use no model, which the export wrote beside the test tasks (`controls/`: Abstain, Echo, CiteAll).
+  Harbor imports those three into its own process, so they run from a copy that `sai-loop controls-env` made after holding their two
+  files to the hashes of the frozen suite, in a folder of the run that only you can enter and that is removed when the step ends:
+  never from the export's own folder; a task one of them passes is named as weak, since a reply that is no answer can pass it.
+  `sai-loop controls` records the five on test and says whether the suite is gameable at the sealed floor;
+  recording is a person's step, so the runner shows the command, and takes it only with `controls --by "<your role>"`; a task with
+  no graded trial fails the step, whichever control it is (Harbor exits 0 when every trial of a job raised). Until the five are
+  recorded, `compare` gives no verdict.
 - `run` has Harbor's `langgraph` agent run an agent folder on a split's tasks (the attempts are the run's own, registered by
   the engine) and the engine make and register the job's summary. `--agent` defaults to the agent under study, the highest
   `round-N/agent`, and takes only a folder of the run: a candidate's runs with the key only after `sai-loop scan-diff` found it
@@ -418,6 +428,15 @@ uv run --frozen python -m live compare --candidate <run>/loop/round-0/candidates
   `sai-loop card` seeds, after `run --arm tighter-search --agent <that folder> --split test`; `--baseline` names the arm of the
   agent under study (default `baseline`). The other steps (`card`, `scan-diff`, `accept`, `holdout`, `final`, and the people
   who take them) are the skill's.
+
+**The controls' floor.** `prepare` seals `--controls-floor 0.15` for this example (the engine's default is 0.10): the share of the
+judged test tasks a control that uses no model may pass before the suite is called gameable. Two of the 18 test cases are weak in a
+known way: two questions name their article, so Echo passes 2 of the 18 test tasks (it repeats the question), and a spray of ten
+citations satisfies the evidence checks of two cases, so CiteAll passes 2 of 18. Each is 11 %, over the default and under 15 %, and a
+third weak case (17 %) would make the suite gameable still. The floor is a rule fixed before any measurement, sealed with the others
+by `init` where nothing moves it afterwards (`rescope` included), and not a waiver: it excuses no failed run, and it is this example's
+own, for these two cases. Hardening them is the experts' follow-up, in a new run, since the tasks of a run never change; on an eval
+set of your own, leave the default.
 
 A run's files go to `RUN_DIR`, by default `~/.cache/sai-analysis-skills/deepagents-legal/live`, outside the repository (the
 runner refuses a folder git would track): `eval-set/`, `loop/` (the `sai-loop` run), `jobs/` (Harbor's job folders: transcripts,

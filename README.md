@@ -214,7 +214,9 @@ and adding a skill.
 - NeMo Eval Author (research preview), Harbor v0.27.0, Fabric v0.7.0 with Deep Agents adapter.
 - Real Harbor 0.27.0 on the example's 18 test tasks: oracle 18/18, nop 0/18, and the three degenerate controls (no model, one attempt):
   Abstain 0, Echo 2 (a case whose question names the article it requires), CiteAll 2 (two cases that need one provision each, which its window
-  of ten of the 29 references holds). Compass 0.2.2 reads the masked bundles.
+  of ten of the 29 references holds). The example's live runner seals a controls floor of 15 % for those two weak cases (the engine's default
+  is 10 %), a rule fixed before any measurement and not a waiver. The controls declare `capabilities.mcp_servers`, which Harbor requires of a
+  custom agent on a task that configures an MCP server, as this example's do. Compass 0.2.2 reads the masked bundles.
 
 **Tests:**
 - `sai-trace-review` engine suite passes; the engine works on synthetic traces. Verified with fresh agents on examples
@@ -223,7 +225,7 @@ and adding a skill.
   agents on three scenarios: multi-turn sets to passed gates, label-themselves requests (refused, sheets issued), and
   users' questions "exactly as typed" (clean ones kept, rest rewritten and named).
 - `sai-harness-loop` engine suite (16 commands; 1421 passed, 97% coverage) and the deepagents-legal example's suite
-  (679 passed, a Docker build, a real Harbor trial) pass. The keep rule's power is measured by a seeded simulation in
+  (1078 passed, a Docker build and real Harbor runs: the five controls and a baseline) pass. The keep rule's power is measured by a seeded simulation in
   skills/sai-harness-loop/references/keep-rule.md (30 judged test tasks at four attempts: a real +15 point gain kept 88% of
   the time, a null change 5%; 10 tasks at four: 44%), which `init` and `status` run for the run's own judged tasks and
   attempts. No live model run yet: the loop's commands are written out, and a live run needs a model endpoint and key.

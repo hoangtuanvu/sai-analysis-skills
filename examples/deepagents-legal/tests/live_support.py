@@ -156,12 +156,29 @@ def argument(call: Call, flag: str) -> str:
     return call.argv[call.argv.index(flag) + 1]
 
 
+# What each of the five controls must score on a sound suite (the oracle 1, the rest 0), and the order `sai-loop controls` is given them in.
+CONTROL_ARMS = ("oracle", "nop", "abstain", "echo", "cite-all")
+CONTROL_REWARDS = {"oracle": 1.0, "nop": 0.0, "abstain": 0.0, "echo": 0.0, "cite-all": 0.0}
+# The two files `sai-loop controls-env` copies out of the export's controls/ folder, after holding them to the frozen suite's hashes.
+CONTROLS_FILES = ("sai_controls.py", "pool.json")
+
+
+def controls_env_makes(call: Call) -> Result:
+    """The engine's `controls-env`: a new folder at --out (mode 0700; the engine refuses one that exists) holding the two files."""
+    out = Path(argument(call, "--out"))
+    out.mkdir(mode=0o700)  # FileExistsError where it exists, as the engine refuses one
+    for name in CONTROLS_FILES:
+        (out / name).write_text(f"# the verified {name}\n", encoding="utf-8")
+    return Result(0, f"verified against suite.json, which the run froze:\ncopied to {out} (mode 0700, the two files read-only)\n", "")
+
+
 def summarizer(scenario: Callable[[str, str], Mapping[str, float | None]] | None = None, *, tasks: Mapping[str, Sequence[str]]) -> Callable[[Call], Result]:
     """The engine's `summarize`: writes the summary a job of this arm and split would give. By default the oracle scores 1 on every
-    task and nop 0; a scenario(arm, split) gives other rewards. Any other arm scores 0.5 (an agent under study)."""
+    task and nop and the three agents that use no model 0; a scenario(arm, split) gives other rewards. Any other arm scores 0.5 (an
+    agent under study)."""
 
     def default(arm: str, split: str) -> dict[str, float | None]:
-        return {task: {"oracle": 1.0, "nop": 0.0}.get(arm, 0.5) for task in tasks[split]}
+        return {task: CONTROL_REWARDS.get(arm, 0.5) for task in tasks[split]}
 
     def write(call: Call) -> Result:
         arm, split, out = argument(call, "--arm"), argument(call, "--split"), Path(argument(call, "--out"))
@@ -170,6 +187,33 @@ def summarizer(scenario: Callable[[str, str], Mapping[str, float | None]] | None
         return Result(0, f"wrote {out}: {len(rewards)} trials of {len(rewards)} tasks on {split} (arm {arm}); 0 void, 0 missing\n", "")
 
     return write
+
+
+# --- the two engines' answers to `prepare`, as far as it reads them --------------------------------------------------------------
+
+
+def engines_say(runner: FakeRunner, layout: RunLayout) -> None:
+    """What the two engines would answer and leave, as far as prepare reads it."""
+    runner.on("sai-evalset", "init", result=lambda call: (layout.eval_set / "cases").mkdir(parents=True) or Result(0, "made\n", ""))
+    counter = iter(range(1, 4))
+
+    def exported(call) -> Result:
+        number = next(counter)
+        name = call.argv[call.argv.index("--name") + 1]
+        folder = layout.eval_set / "release" / f"v{number}" / "harbor" / name
+        (folder / "tasks" / f"qa-{number}").mkdir(parents=True)
+        (folder / "suite.json").write_text("{}", encoding="utf-8")
+        return Result(0, f"wrote release/v{number}/harbor/{name}/ and release/v{number}/manifest.json: 1 task\n", "")
+
+    def filled(call) -> Result:
+        sheets = Path(call.argv[-1])
+        sheets.mkdir(parents=True, exist_ok=True)
+        (sheets / "sheet-1.xlsx").write_bytes(b"x")
+        return Result(0, f"{sheets / 'sheet-1.xlsx'}\n", "")
+
+    runner.on_call(lambda call: any(arg.endswith("fill_sheets.py") for arg in call.argv), filled)
+    runner.on("sai-evalset", "export", result=exported)
+    runner.on("sai-loop", "init", result=lambda call: Result(0, "made loop\nfrozen: the suite, tasks (dev 1, test 1, holdout 1)\n", ""))
 
 
 # What the legal-agent example's eval set holds, as `prepare` splits and exports it: the README's cost paragraph quotes these, and

@@ -201,4 +201,24 @@ def test_init_freezes_the_three_suites_the_three_task_folders_the_baseline_agent
         "init", "/r/loop", "--suite", "/s/dev.json", "--suite", "/s/test.json", "--suite", "/s/hold.json",
         "--tasks", "dev=/t/dev", "--tasks", "test=/t/test", "--tasks", "holdout=/t/hold",
         "--agent", "/repo/examples/deepagents-legal/agent", "--ethos", "/repo/examples/deepagents-legal/ETHOS.md",
+        "--controls-floor", "0.15",
     ]  # fmt: skip
+
+
+# --- the controls' floor, which this example seals at init ---------------------------------------------------------------------------
+
+
+def test_this_example_seals_a_controls_floor_of_15_percent_where_the_engines_default_is_10():
+    """Two of the 18 test cases are weak in a known way (Echo passes 2 of 18, CiteAll 2 of 18: 11 % each), and the engine's default
+    floor, 10 %, would call the suite gameable on them. A floor of 15 % tolerates two such cases and not a third (3 of 18 is 17 %)."""
+    assert commands.CONTROLS_FLOOR == 0.15
+    assert 2 / 18 < commands.CONTROLS_FLOOR < 3 / 18, "two weak cases of the 18 are under it, a third is over it"
+    argv = commands.init_args(Path("/r/loop"), suites={}, tasks={}, agent=Path("/a"), ethos=Path("/e"))
+    assert argv[-2:] == ["--controls-floor", "0.15"]
+
+
+def test_the_floor_is_explained_where_it_is_set_as_a_rule_fixed_before_any_measurement_and_no_waiver():
+    source = Path(commands.__file__).read_text(encoding="utf-8")
+    above = source[: source.index("CONTROLS_FLOOR =")].rsplit("\n\n", 1)[-1]  # the block of comments right above the constant
+    for fragment in ("two questions name their article", "Echo", "CiteAll", "11 %", "before any measurement", "not a waiver", "experts"):
+        assert fragment in above, fragment

@@ -1,7 +1,8 @@
 """The command line: `python -m live <step>`.
 
     prepare    build the eval set, export the Harbor tasks, freeze the loop's run folder
-    controls   Harbor's oracle and nop on every split: every task must score 1 with one and 0 with the other
+    controls   the five controls: Harbor's oracle and nop on every split (every task must score 1 with one and 0 with the other) and
+               three agents that use no model on test; with --by, record them with sai-loop controls
     run        measure an agent on a split with Harbor, then register the summary with sai-loop
     compare    the keep rule for a candidate against the baseline (sai-loop compare, with the run's paths)
     status     where the run is and what it is owed (sai-loop status)
@@ -47,10 +48,11 @@ def build_parser() -> argparse.ArgumentParser:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     steps = parser.add_subparsers(dest="step", metavar="step")
     steps.add_parser("prepare", help="build the eval set, export the Harbor tasks, freeze the loop's run folder")
-    controls_ = steps.add_parser("controls", help="Harbor's oracle and nop on every split: every task must score 1 with one and 0 with the other")
+    controls_ = steps.add_parser("controls", help="the five controls: Harbor's oracle and nop on every split (every task must score 1 with "
+                                                  "one and 0 with the other) and three agents that use no model on test")
     controls_.add_argument("--by", metavar="ROLE",
-                           help="your role, as the person recording the five controls with `sai-loop controls` (where the engine has "
-                                "it): your word, since recording is a person's step; without it the command is shown, not run")
+                           help="your role, as the person recording the five controls with `sai-loop controls`: your word, since "
+                                "recording is a person's step; without it the command is shown, not run")
     run = steps.add_parser("run", help="measure an agent on a split with Harbor, then register the summary with sai-loop")
     run.add_argument("--arm", required=True, type=arm_name, metavar="NAME",
                      help="a label for the agent measured: baseline, or a candidate's name; the job is <NAME>-<split>")

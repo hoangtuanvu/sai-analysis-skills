@@ -101,13 +101,51 @@ def test_status_is_the_engines_with_the_run_folder_and_what_has_been_measured(tm
     assert "controls: not all summarized yet" in text and "python -m live controls" in text
 
 
-def test_status_says_when_the_controls_are_all_in(tmp_path):
+def test_status_says_when_the_five_controls_are_all_summarized(tmp_path):
+    runner, ctx, out, _, _ = setup(tmp_path)
+    for arm in ("oracle", "nop"):
+        for split in ("dev", "test", "holdout"):
+            (ctx.layout.summaries / f"control-{arm}-{split}.json").write_text("{}")
+    for arm in ("abstain", "echo", "cite-all"):
+        (ctx.layout.summaries / f"control-{arm}-test.json").write_text("{}")
+    compare_step.status(ctx)
+    assert "controls: the five are summarized" in "\n".join(out)
+
+
+def test_the_oracle_and_nop_alone_are_not_all_the_controls_any_more(tmp_path):
+    """The three agents that use no model are controls too: without them on test the five cannot be recorded."""
     runner, ctx, out, _, _ = setup(tmp_path)
     for arm in ("oracle", "nop"):
         for split in ("dev", "test", "holdout"):
             (ctx.layout.summaries / f"control-{arm}-{split}.json").write_text("{}")
     compare_step.status(ctx)
-    assert "controls: summarized for every split" in "\n".join(out)
+    text = "\n".join(out)
+    assert "controls: not all summarized yet" in text and "controls: the five are summarized" not in text
+
+
+# --- a compare that gives no verdict, and the controls it may be waiting for ---------------------------------------------------------------
+
+
+def test_a_compare_with_no_verdict_while_the_controls_are_not_recorded_says_how_they_are(tmp_path):
+    runner, ctx, out, _, candidate = setup(tmp_path)
+    write(ctx, "baseline")
+    write(ctx, "tighter")
+    runner.on("sai-loop", "compare", result=Result(1))
+    assert compare_step.compare(ctx, candidate=candidate, baseline="baseline") == 1
+    text = "\n".join(out)
+    assert "controls" in text and "python -m live controls --by" in text and "person" in text
+
+
+def test_nothing_is_said_of_the_controls_once_they_are_recorded_or_the_compare_gave_a_verdict(tmp_path):
+    runner, ctx, out, _, candidate = setup(tmp_path)
+    write(ctx, "baseline")
+    write(ctx, "tighter")
+    runner.on("sai-loop", "compare", result=Result(0))
+    compare_step.compare(ctx, candidate=candidate, baseline="baseline")
+    runner.on("sai-loop", "compare", result=Result(1))
+    (ctx.layout.loop / "controls.json").write_text("{}")
+    compare_step.compare(ctx, candidate=candidate, baseline="baseline")
+    assert "python -m live controls" not in "\n".join(out)
 
 
 # --- what the runner would do next ----------------------------------------------------------------------------------------------------

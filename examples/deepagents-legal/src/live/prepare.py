@@ -2,8 +2,9 @@
 
 It runs the commands of examples/legal-agent/walkthrough.md up to `card` (WALKTHROUGH below, which a test holds to the document),
 with the example's made-up experts filling in their sheets, then exports each split as Harbor tasks with this example's task
-environment and MCP server, and freezes them with `sai-loop init`, with the example's own agent as the baseline. Nothing here needs
-Docker, Harbor or a key; it makes a few hundred files and takes about fifteen seconds once the engines' environments exist.
+environment and MCP server, and freezes them with `sai-loop init`, with the example's own agent as the baseline and the controls floor
+this example seals (commands.CONTROLS_FLOOR). Nothing here needs Docker, Harbor or a key; it makes a few hundred files and takes
+about fifteen seconds once the engines' environments exist.
 """
 
 from __future__ import annotations
@@ -178,10 +179,14 @@ def prepare(ctx: Context) -> int:
     counts = ", ".join(f"{split} {sum(1 for p in tasks[split].iterdir() if p.is_dir())}" for split in SPLITS)
     ctx.out(f"prepared {layout.root}")
     ctx.out(f"  tasks: {counts} (frozen by sai-loop init in {layout.loop})")
+    ctx.out(f"  sealed rules: controls floor {commands.CONTROLS_FLOOR:g} (the engine's default is 0.10; the README says why this example's is "
+            "higher)")
     ctx.out(f"  the eval set and its card: {layout.eval_set}; what every command said: {layout.prepare_log}")
     if ctx.settings.api_key is None:
         ctx.out(f"  note: {KEY_NAME} is not set in {ctx.settings.env_file}: `run` will need it (`controls` does not)")
     ctx.out("next:")
-    ctx.out("  python -m live controls                          Harbor's oracle and nop on every split (every task must score 1 and 0)")
+    ctx.out("  python -m live controls                          Harbor's oracle and nop on every split (every task must score 1 and 0),")
+    ctx.out("                                                   and three agents that use no model on test; add --by \"<your role>\"")
+    ctx.out("                                                   to record the five controls, which is a person's step")
     ctx.out("  python -m live run --arm baseline --split dev    the agent under study, on the dev tasks")
     return 0

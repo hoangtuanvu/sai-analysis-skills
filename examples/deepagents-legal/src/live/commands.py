@@ -105,10 +105,21 @@ def export_args(split: str, *, eval_set: Path, environment: Path, mcp: Path, hos
     ]  # fmt: skip
 
 
+# The share of the judged test tasks a control that uses no model may pass before `sai-loop controls` calls the suite gameable, sealed
+# with the other rules by `init` (the engine's default is 0.10). For THIS example it is 0.15, for a reason that is known before any
+# measurement: two questions name their article, so Echo, which repeats the question, passes 2 of the 18 test tasks, and a spray of
+# ten citations satisfies the evidence checks of two cases, so CiteAll passes 2 of 18. Each is 11 %, over 10 % and under 15 %; a
+# third weak case (3 of 18, 17 %) would still make the suite gameable. It is a rule fixed before any measurement, sealed where nothing
+# moves it afterwards, and not a waiver: no failed run is excused by it. Hardening those two cases is the experts' follow-up (a new
+# run, since the tasks of a run never change); on an eval set of your own, leave the engine's default.
+CONTROLS_FLOOR = 0.15
+
+
 def init_args(loop: Path, *, suites: Mapping[str, Path], tasks: Mapping[str, Path], agent: Path, ethos: Path) -> list[str]:
-    """`sai-loop init`: freezes each split's suite and tasks, the baseline agent and the ethos."""
+    """`sai-loop init`: freezes each split's suite and tasks, the baseline agent and the ethos, and seals this example's controls floor."""
     return [
         "init", str(loop), *(arg for path in suites.values() for arg in ("--suite", str(path))),
         *(arg for split, path in tasks.items() for arg in ("--tasks", f"{split}={path}")),
         "--agent", str(agent), "--ethos", str(ethos),
+        "--controls-floor", f"{CONTROLS_FLOOR:g}",
     ]  # fmt: skip

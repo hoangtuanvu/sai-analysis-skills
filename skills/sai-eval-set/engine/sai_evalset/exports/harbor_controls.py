@@ -24,7 +24,8 @@ One attempt is enough: the agents use no model and answer the same every time. `
 `--ak refusal=<text>` gives Abstain its own words (a team whose questions are in another language than its pack's): for a look by
 hand, not for a loop, whose `controls` refuses a control that ran with an option.
 
-The standard library and Harbor's BaseAgent only: Harbor imports this file, and the file is part of the frozen release.
+The standard library and Harbor's BaseAgent (and AgentCapabilities, where Harbor has one) only: Harbor imports this file, and the
+file is part of the frozen release.
 """
 from __future__ import annotations
 
@@ -34,6 +35,11 @@ from pathlib import Path
 
 from harbor.agents.base import BaseAgent
 
+try:
+    from harbor.agents.capabilities import AgentCapabilities
+except ImportError:  # a Harbor from before agents declared what they can do: it starts them on any task
+    AgentCapabilities = None
+
 POOL = Path(__file__).resolve().with_name("pool.json")
 ARTIFACTS = "/logs/artifacts"
 ANSWER, TOOL_LOG = "final-answer.txt", "tool-calls.jsonl"
@@ -41,6 +47,12 @@ ANSWER, TOOL_LOG = "final-answer.txt", "tool-calls.jsonl"
 
 class Control(BaseAgent):
     """What the three have in common: they write the reply `reply` gives, and an empty tool log, into /logs/artifacts/."""
+
+    # Harbor refuses to start a custom agent on a task whose task.toml configures an MCP server unless it declares this (oracle and nop,
+    # its utility agents, ignore the servers). A control uses no tools, so it ignores them too; without the declaration every trial
+    # raised on a task like the deepagents-legal example's, whose agent needs one. Nothing else is claimed.
+    if AgentCapabilities is not None:
+        capabilities = AgentCapabilities(mcp_servers=True)
 
     def __init__(self, *args, pool: str | None = None, refusal: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)

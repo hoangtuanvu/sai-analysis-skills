@@ -10,6 +10,8 @@ from .errors import Refusal
 from .layout import SPLITS
 
 SUMMARY = re.compile(r"(?P<arm>.+)-(?P<split>dev|test|holdout)\.json")
+# The control summaries `controls` leaves, as <arm>-<split>: the oracle and nop on every split, the three that use no model on test.
+FIVE = frozenset({*(f"{arm}-{split}" for arm in ("oracle", "nop") for split in SPLITS), *(f"{arm}-test" for arm in ("abstain", "echo", "cite-all"))})
 
 
 def parse_candidate(ctx: Context, folder: Path) -> tuple[int, str]:
@@ -37,6 +39,9 @@ def compare(ctx: Context, *, candidate: Path, baseline: str) -> int:
         summaries[arm] = path
     done = ctx.loop("compare", str(ctx.layout.loop), "--round", str(round_), "--candidate", name, "--baseline", str(summaries[baseline]),
                     "--against", str(summaries[name]), capture=False)
+    if done.returncode == 1 and not (ctx.layout.loop / "controls.json").exists():
+        ctx.out("no verdict, and the controls are not recorded: `sai-loop compare` gives none until they are (the engine says so above if "
+                "that is why). Recording them is a person's step: `python -m live controls --by \"<your role>\"`")
     return done.returncode
 
 
@@ -45,19 +50,20 @@ def status(ctx: Context) -> int:
     done = ctx.loop("status", str(ctx.layout.loop), capture=False)
 
     measured: dict[str, list[str]] = {}
-    controls = 0
+    controls: set[str] = set()
     for path in sorted(ctx.layout.summaries.glob("*.json")) if ctx.layout.summaries.is_dir() else []:
         found = SUMMARY.fullmatch(path.name)
         if not found:
             continue
         if found.group("arm").startswith("control-"):
-            controls += 1
+            controls.add(f"{found.group('arm')[len('control-'):]}-{found.group('split')}")
         else:
             measured.setdefault(found.group("arm"), []).append(found.group("split"))
     if measured:
         ctx.out("measured so far: " + "; ".join(f"{arm} on {', '.join(sorted(splits, key=SPLITS.index))}" for arm, splits in measured.items()))
-    if controls >= 2 * len(SPLITS):
-        ctx.out("controls: summarized for every split")
+    if FIVE <= controls:
+        ctx.out("controls: the five are summarized (the oracle and nop on every split, the three that use no model on test): recording "
+                "them is a person's step (`python -m live controls --by \"<your role>\"`), and the engine's status above says whether it is done")
     else:
         ctx.out("controls: not all summarized yet (python -m live controls)")
     baseline = measured.get("baseline", [])

@@ -110,6 +110,26 @@ class Context:
             return self.run(argv, env=commands.harbor_env(self.environ, key, pythonpath=pythonpath), cwd=cwd, capture=False,
                             umask=HARBOR_UMASK)
 
+    @contextlib.contextmanager
+    def verified_controls(self) -> Iterator[Path]:
+        """The three agents that use no model, as the engine checked them: the folder to put on Harbor's PYTHONPATH.
+
+        Harbor imports `sai_controls` into its own process, which has the caller's keys and the Docker socket, so it is never pointed at
+        the export's own folder, which anything may have changed since. `sai-loop controls-env` holds the two files there to the hashes
+        the run's frozen suite names and copies the very bytes it hashed into a new folder only the user can enter. The copy is made for
+        one step, inside a folder of the run's own, and removed after it: nothing of it is left to be trusted later. Refusal, with the
+        engine's own words, where the controls are not what the run froze (or the export shipped none)."""
+        self.layout.root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        parent = Path(tempfile.mkdtemp(prefix="controls-env-", dir=self.layout.root))  # mkdtemp makes it 0700; the engine makes <parent>/controls
+        try:
+            made = self.loop("controls-env", str(self.layout.loop), "--out", str(parent / "controls"))
+            if made.returncode != 0:
+                raise Refusal(f"sai-loop controls-env refused (exit {made.returncode}), so the agents that use no model are not run: "
+                              f"{made.stderr.strip() or made.stdout.strip() or 'it said nothing'}")
+            yield parent / "controls"
+        finally:
+            shutil.rmtree(parent, ignore_errors=True)
+
     def require_docker(self) -> str:
         """Refusal where Docker is not running; else the operating system Docker reports (`Docker Desktop`, `Ubuntu 24.04 LTS`...)."""
         done = self.run(["docker", "info", "--format", "{{.OperatingSystem}}"], env=commands.harbor_env(self.environ, None),

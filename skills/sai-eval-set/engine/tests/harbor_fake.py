@@ -16,8 +16,24 @@ from pathlib import Path
 from types import SimpleNamespace
 
 
+class FakeCapabilities:
+    """harbor.agents.capabilities.AgentCapabilities: what an agent says it can do. Every one is False unless the agent declares it,
+    and Harbor refuses to start an agent on a task that needs one it lacks (a task that configures an MCP server needs mcp_servers)."""
+
+    FIELDS = ("base_url", "atif", "resume", "load_native_trajectory", "load_atif_trajectory", "handoff", "native_config",
+              "native_web_tools", "reasoning_effort", "windows", "skills", "mcp_servers", "mcp_http_headers")
+
+    def __init__(self, **declared):
+        unknown = set(declared) - set(self.FIELDS)
+        assert not unknown, f"AgentCapabilities has no field {sorted(unknown)} (extra='forbid' in Harbor 0.27.0)"
+        for name in self.FIELDS:
+            setattr(self, name, bool(declared.get(name, False)))
+
+
 class FakeBaseAgent:
     """Harbor's BaseAgent as a custom agent sees it: the constructor's arguments, and the methods it implements."""
+
+    capabilities = FakeCapabilities()
 
     def __init__(self, logs_dir, model_name=None, logger=None, mcp_servers=None, skills_dir=None, *, extra_env=None,
                  base_url=None, **kwargs):
@@ -67,21 +83,30 @@ class FakeEnvironment:
         shutil.copy(source_path, target)
 
 
-def install_fake_harbor(monkeypatch) -> None:
-    """Put `harbor.agents.base.BaseAgent` where a custom agent imports it from, for the length of the test."""
+def install_fake_harbor(monkeypatch, *, capabilities: bool = True) -> None:
+    """Put `harbor.agents.base.BaseAgent` (and `harbor.agents.capabilities.AgentCapabilities`, which a Harbor from before capabilities
+    were declared lacks: `capabilities=False`) where a custom agent imports them from, for the length of the test."""
     package = types.ModuleType("harbor")
     agents = types.ModuleType("harbor.agents")
     base = types.ModuleType("harbor.agents.base")
     base.BaseAgent = FakeBaseAgent
     package.agents, agents.base = agents, base
-    for name, module in (("harbor", package), ("harbor.agents", agents), ("harbor.agents.base", base)):
+    modules = [("harbor", package), ("harbor.agents", agents), ("harbor.agents.base", base)]
+    if capabilities:
+        declared = types.ModuleType("harbor.agents.capabilities")
+        declared.AgentCapabilities = FakeCapabilities
+        agents.capabilities = declared
+        modules.append(("harbor.agents.capabilities", declared))
+    else:
+        monkeypatch.delitem(sys.modules, "harbor.agents.capabilities", raising=False)
+    for name, module in modules:
         monkeypatch.setitem(sys.modules, name, module)
 
 
-def load_controls(folder: Path, monkeypatch, name: str = "sai_controls"):
+def load_controls(folder: Path, monkeypatch, name: str = "sai_controls", *, capabilities: bool = True):
     """The module an export wrote to `folder`, imported the way Harbor imports a custom agent (by its file's own name), over
     the stand-in for Harbor."""
-    install_fake_harbor(monkeypatch)
+    install_fake_harbor(monkeypatch, capabilities=capabilities)
     spec = importlib.util.spec_from_file_location(name, Path(folder) / "sai_controls.py")
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, name, module)

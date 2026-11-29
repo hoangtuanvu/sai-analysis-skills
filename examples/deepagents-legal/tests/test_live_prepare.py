@@ -23,7 +23,8 @@ from live.context import make_context
 from live.errors import Refusal
 from live.layout import MARKER, SPLITS, RunLayout
 from live.proc import Result
-from live_support import EVAL_SET_TASKS, KEY, FakeRunner, context_for, settings_for
+from live.rules import read_rules
+from live_support import EVAL_SET_TASKS, KEY, FakeRunner, context_for, engines_say, settings_for
 
 WALKTHROUGH = data.LEGAL_AGENT / "walkthrough.md"
 REPO = data.EXAMPLE.parents[1]
@@ -70,30 +71,6 @@ def test_the_walkthrough_fixes_the_engines_today_at_the_one_prepare_uses():
 
 
 # --- the sequence, read from a fake runner ----------------------------------------------------------------------------------------
-
-
-def engines_say(runner: FakeRunner, layout: RunLayout) -> None:
-    """What the two engines would answer and leave, as far as prepare reads it."""
-    runner.on("sai-evalset", "init", result=lambda call: (layout.eval_set / "cases").mkdir(parents=True) or Result(0, "made\n", ""))
-    counter = iter(range(1, 4))
-
-    def exported(call) -> Result:
-        number = next(counter)
-        name = call.argv[call.argv.index("--name") + 1]
-        folder = layout.eval_set / "release" / f"v{number}" / "harbor" / name
-        (folder / "tasks" / f"qa-{number}").mkdir(parents=True)
-        (folder / "suite.json").write_text("{}", encoding="utf-8")
-        return Result(0, f"wrote release/v{number}/harbor/{name}/ and release/v{number}/manifest.json: 1 task\n", "")
-
-    def filled(call) -> Result:
-        sheets = Path(call.argv[-1])
-        sheets.mkdir(parents=True, exist_ok=True)
-        (sheets / "sheet-1.xlsx").write_bytes(b"x")
-        return Result(0, f"{sheets / 'sheet-1.xlsx'}\n", "")
-
-    runner.on_call(lambda call: any(arg.endswith("fill_sheets.py") for arg in call.argv), filled)
-    runner.on("sai-evalset", "export", result=exported)
-    runner.on("sai-loop", "init", result=lambda call: Result(0, "made loop\nfrozen: the suite, tasks (dev 1, test 1, holdout 1)\n", ""))
 
 
 def prepared(tmp_path: Path, **settings) -> tuple[FakeRunner, list[str], list[str], RunLayout]:
@@ -182,6 +159,14 @@ def test_init_freezes_what_the_exports_wrote_and_the_example_s_own_agent_and_eth
     assert [init[i + 1] for i, a in enumerate(init) if a == "--tasks"] == [f"{s}={release / f'v{n}' / 'harbor' / 'live' / 'tasks'}" for n, s in enumerate(SPLITS, 1)]
     assert init[init.index("--agent") + 1] == str(REPO / "examples/deepagents-legal/agent")
     assert init[init.index("--ethos") + 1] == str(REPO / "examples/deepagents-legal/ETHOS.md")
+
+
+def test_init_is_given_the_controls_floor_this_example_seals_and_prepare_says_so(tmp_path):
+    runner, out, _, _ = prepared(tmp_path)
+    [init] = [c for c in engine_calls(runner) if c[:2] == ["sai-loop", "init"]]
+    assert init[init.index("--controls-floor") + 1] == "0.15"
+    text = "\n".join(out)
+    assert "controls floor 0.15" in text and "default is 0.10" in text, "a floor that is not the engine's default is said, not left to be found"
 
 
 def test_prepare_does_not_need_harbor_docker_or_the_key(tmp_path):
@@ -290,13 +275,21 @@ def test_an_export_that_does_not_say_where_it_wrote_is_refused_not_guessed_at(tm
 # --- the whole of it, on the real engines -------------------------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(shutil.which("uv") is None, reason="the engines are started with uv")
-def test_prepare_on_the_real_engines_leaves_a_frozen_run_with_tasks_that_allow_only_the_endpoints_host(tmp_path):
-    settings = settings_for(tmp_path, run_dir=tmp_path / "run", base_url="https://models.example.test/v1")
+@pytest.fixture(scope="module")
+def real_run(tmp_path_factory):
+    """One prepared run on the two real engines (about fifteen seconds), shared by the tests of this section."""
+    if shutil.which("uv") is None:
+        pytest.skip("the engines are started with uv")
+    where = tmp_path_factory.mktemp("real-run")
+    settings = settings_for(where, run_dir=where / "run", base_url="https://models.example.test/v1")
     out: list[str] = []
     ctx = make_context(settings, out=out.append, err=out.append)
     assert prepare_step.prepare(ctx) == 0, "\n".join(out)
+    return ctx
 
+
+def test_prepare_on_the_real_engines_leaves_a_frozen_run_with_tasks_that_allow_only_the_endpoints_host(real_run):
+    ctx = real_run
     layout = ctx.layout
     checked = subprocess.run(
         ["uv", "run", "--frozen", "--project", str(REPO / "skills/sai-harness-loop/engine"), "sai-loop", "verify-frozen", str(layout.loop)],
@@ -309,6 +302,7 @@ def test_prepare_on_the_real_engines_leaves_a_frozen_run_with_tasks_that_allow_o
 
     rules = json.loads(layout.rules_json.read_text(encoding="utf-8"))
     assert set(rules["tasks"]) == set(SPLITS) and rules["attempts"] == {"dev": 1, "test": 4, "holdout": 3}
+    assert rules["controls_floor"] == 0.15, "the floor prepare gave `init` is sealed with the rules (the engine's default is 0.10)"
     assert {split: entry["tasks"] for split, entry in rules["tasks"].items()} == EVAL_SET_TASKS, "the README's cost paragraph quotes these"
     for split in SPLITS:
         folder = Path(rules["tasks"][split]["path"])
@@ -329,3 +323,36 @@ def test_prepare_on_the_real_engines_leaves_a_frozen_run_with_tasks_that_allow_o
                 assert stat.S_IMODE((Path(where) / name).stat().st_mode) & 0o004, f"{Path(where) / name} cannot be read by others"
     assert stat.S_IMODE(layout.root.stat().st_mode) == 0o700 and stat.S_IMODE(layout.eval_set.stat().st_mode) in (0o700, 0o755), "the run folder is the control"
     assert KEY not in layout.prepare_log.read_text(encoding="utf-8")
+
+
+def exports_controls(ctx) -> Path:
+    """The controls/ folder the Harbor export wrote beside the test tasks: Harbor must never be pointed at it."""
+    return read_rules(ctx.layout)["test"].path.parent / "controls"
+
+
+def test_the_real_engine_checks_the_exports_controls_and_copies_exactly_what_it_checked(real_run):
+    ctx = real_run
+    shipped = exports_controls(ctx)
+    with ctx.verified_controls() as folder:
+        assert sorted(p.name for p in folder.iterdir()) == ["pool.json", "sai_controls.py"]
+        assert folder != shipped and folder.is_relative_to(ctx.layout.root)
+        assert stat.S_IMODE(folder.stat().st_mode) == 0o700 and stat.S_IMODE(folder.parent.stat().st_mode) == 0o700
+        for name in ("pool.json", "sai_controls.py"):
+            assert (folder / name).read_bytes() == (shipped / name).read_bytes()
+            assert stat.S_IMODE((folder / name).stat().st_mode) == 0o400
+    assert not folder.exists() and not folder.parent.exists(), "nothing of the copy outlives the step"
+
+
+def test_a_control_changed_after_the_freeze_is_refused_by_the_real_engine_before_anything_is_copied(real_run):
+    ctx = real_run
+    pool = exports_controls(ctx) / "pool.json"
+    original = pool.read_bytes()
+    pool.write_bytes(original + b"\n")  # still JSON, no longer the bytes the frozen suite names
+    try:
+        with pytest.raises(Refusal) as refused:
+            with ctx.verified_controls():
+                raise AssertionError("a changed control must not be handed to Harbor")
+    finally:
+        pool.write_bytes(original)
+    assert "pool.json" in str(refused.value) and "controls-env" in str(refused.value)
+    assert not list(ctx.layout.root.glob("controls-env*"))

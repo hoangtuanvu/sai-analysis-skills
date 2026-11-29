@@ -106,6 +106,23 @@ def test_the_readme_says_what_controls_does_beyond_the_oracle_and_nop_and_the_ru
     assert build_parser().parse_args(["controls", "--by", "agent owner"]).by == "agent owner"
 
 
+def test_the_readme_says_how_the_three_agents_that_use_no_model_are_run_and_never_from_the_exports_own_folder():
+    text = " ".join(section().split())
+    for fragment in ("`sai-loop controls-env`", "the three agents that use no model", "the export's own folder", "five controls",
+                     "a task with no graded trial fails the step, whichever control it is"):
+        assert fragment in text, fragment
+
+
+def test_the_readme_says_what_floor_prepare_seals_and_why_and_that_it_is_no_waiver():
+    from live import commands
+
+    text = " ".join(section().split())
+    assert f"`--controls-floor {commands.CONTROLS_FLOOR:g}`" in text and "the engine's default is 0.10" in text
+    for fragment in ("two questions name their article", "Echo passes 2 of the 18 test tasks", "CiteAll passes 2 of 18", "11 %",
+                     "a rule fixed before any measurement", "not a waiver", "the experts' follow-up", "a third weak case"):
+        assert fragment in text, fragment
+
+
 def test_the_readme_installs_the_settings_file_private_and_says_a_readable_one_with_a_key_is_refused():
     text = " ".join(section().split())
     assert "install -m 600 .env.example .env" in text

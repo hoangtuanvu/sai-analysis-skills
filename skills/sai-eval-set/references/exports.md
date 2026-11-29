@@ -300,7 +300,9 @@ the question repeated or a handful of provisions cited at random passes does not
 | `sai_controls:CiteAll` | one answer that cites a window of the pool's references in the pack's citation form: as many as a reply may cite beyond the evidence (10), from a start the instruction's sha256 gives; the whole pool where it is no larger |
 
 - **The files.** `controls/sai_controls.py` is the three classes: the standard library and Harbor's `BaseAgent` only, the
-  engine's own file copied as it is, and none of them reads a task's files. `controls/pool.json`
+  engine's own file copied as it is, and none of them reads a task's files. They declare `capabilities.mcp_servers` and ignore any
+  MCP server a task configures, since Harbor 0.27.0 refuses a custom agent that does not on such a task (every trial raised
+  `does not support MCP servers`) and they use no tools. `controls/pool.json`
   (`sai-evalset/harbor-controls-pool/1`) holds `pack`, `language`, `lead` (the word that opens a list of citations), `refusal`,
   `window` (how many references a reply may cite beyond the evidence: the verifier's own cap, 10), `from` (which inputs the pool
   was made from) and `citations`, each `{ref, text}`. Both are frozen with the release: they are in

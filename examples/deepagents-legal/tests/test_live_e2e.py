@@ -1,13 +1,17 @@
-"""The whole live runner, end to end: prepare, controls and a baseline run through real Harbor and Docker, against a scripted endpoint.
+"""The whole live runner, end to end: prepare, the five controls and a baseline run through real Harbor and Docker, against a scripted endpoint.
 
 No real model and no real key: the endpoint is a script on the host (scripted_endpoint.py), the key is made up, and what is
 checked is everything between them. `python -m live prepare` builds the eval set, exports the three splits as Harbor tasks and
-freezes the loop's run; `controls` runs Harbor's oracle and nop on every task (every one must score 1 and 0); `run --arm baseline
---split dev` has Harbor run the example's agent on the dev tasks through the scripted endpoint, and the engine registers the summary.
+freezes the loop's run, with the controls floor this example seals (0.15); `controls` runs Harbor's oracle and nop on every task
+(every one must score 1 and 0) and, on test, the three agents that use no model (Abstain, Echo, CiteAll) from the copy that
+`sai-loop controls-env` checked against the frozen suite; `controls --by ROLE` has `sai-loop controls` record the five, clean at the
+sealed floor; `run --arm baseline --split dev` has Harbor run the example's agent on the dev tasks through the scripted endpoint,
+and the engine registers the summary.
 
 It needs Docker Desktop (the containers reach the scripted endpoint as host.docker.internal) and Harbor (0.27.0 was used), found at
-HARBOR_BIN in the environment of the test run or on PATH, and is skipped where either is absent. It takes ten minutes or so: the
-first Harbor run builds the task image, and the controls run eighty trials.
+HARBOR_BIN in the environment of the test run or on PATH, and is skipped where either is absent. It takes a quarter of an hour or so:
+the first Harbor run builds the task image, and the controls run 134 trials. With LIVE_E2E_COMPARE=1 it goes on to the keep rule's gate
+on the controls (the baseline on test, a compare before the controls are recorded and one after), ten minutes more.
 """
 
 from __future__ import annotations
@@ -31,6 +35,10 @@ pytestmark = pytest.mark.docker
 
 DUMMY_KEY = "nvapi-DUMMY-not-a-real-key-for-the-end-to-end-test-0123456789"
 REPO = data.EXAMPLE.parents[1]
+# LIVE_E2E_COMPARE=1 adds the keep rule's gate on the controls to the run: the baseline on the test split (72 more trials, ten minutes
+# or so), then a compare before the five controls are recorded (NO DECISION: controls owed) and one after (a verdict). The gate itself
+# is checked in seconds, on every run of the suite, by test_live_tour.py; this is the same through real Harbor.
+COMPARE_GATE = os.environ.get("LIVE_E2E_COMPARE") == "1"
 
 
 def harbor_binary() -> str | None:
@@ -106,6 +114,12 @@ class Sampler(threading.Thread):
             self.stopped.wait(0.3)
 
 
+def sai_loop(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """A command of the person's own, as the skill writes it: `uv run --frozen --project <the engine> sai-loop ...`, from the repository root."""
+    engine = REPO / "skills" / "sai-harness-loop" / "engine"
+    return subprocess.run(["uv", "run", "--frozen", "--project", str(engine), "sai-loop", *args], capture_output=True, text=True, env=env, cwd=REPO, timeout=600)
+
+
 def ledger(loop: Path) -> list[dict]:
     return [json.loads(line) for line in (loop / "ledger.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
 
@@ -136,19 +150,31 @@ def test_prepare_controls_and_a_baseline_run_through_real_harbor_and_a_scripted_
         rules = json.loads((loop / "frozen" / "rules.json").read_text(encoding="utf-8"))
         counts = {split: entry["tasks"] for split, entry in rules["tasks"].items()}
         assert set(counts) == {"dev", "test", "holdout"} and all(counts.values()), counts
+        assert rules["controls_floor"] == 0.15, "prepare seals this example's floor (the engine's default is 0.10)"
 
         controls = live("controls")
-        assert controls.returncode == 0 and "controls: ok" in controls.stdout, "\n".join(transcript[-2:])
-        # The oracle and nop on every split. Where the export ships agents that use no model (sai-eval-set's controls/), the three of
-        # them are summarized on test as well: they are extra, and this test does not depend on whether the export has them.
-        degenerate = {f"control-{arm}-test.json" for arm in ("abstain", "echo", "cite-all")}
+        assert controls.returncode == 0 and "controls: ok so far" in controls.stdout, "\n".join(transcript[-2:])
+        # The oracle and nop on every split, and on test the three agents that use no model, which real Harbor imports from the copy the
+        # engine checked against the frozen suite (the runner puts that copy on PYTHONPATH and removes it when the step ends).
+        degenerate = ("abstain", "echo", "cite-all")
         control_summaries = {p.name for p in (run_dir / "summaries").glob("control-*.json")}
-        required = {f"control-{arm}-{split}.json" for arm in ("oracle", "nop") for split in counts}
-        assert required <= control_summaries <= required | degenerate, sorted(control_summaries)
+        required = {f"control-{arm}-{split}.json" for arm in ("oracle", "nop") for split in counts} | {f"control-{arm}-test.json" for arm in degenerate}
+        assert control_summaries == required, sorted(control_summaries)
         for arm, reward in (("oracle", 1.0), ("nop", 0.0)):
             for split, tasks in counts.items():
                 summary = json.loads((run_dir / "summaries" / f"control-{arm}-{split}.json").read_text(encoding="utf-8"))
                 assert len(summary["trials"]) == tasks and all(t["reward"] == reward and not t["void"] for t in summary["trials"]), (arm, split)
+        weak = {}
+        for arm in degenerate:
+            summary = json.loads((run_dir / "summaries" / f"control-{arm}-test.json").read_text(encoding="utf-8"))
+            assert len(summary["trials"]) == counts["test"] and not any(t["void"] for t in summary["trials"]), arm
+            weak[arm] = sorted(t["task"] for t in summary["trials"] if t["reward"] == 1)
+            job = json.loads((run_dir / "jobs" / f"control-{arm}-test" / "config.json").read_text(encoding="utf-8"))["agents"][0]
+            assert job["name"] == f"sai_controls:{ {'abstain': 'Abstain', 'echo': 'Echo', 'cite-all': 'CiteAll'}[arm] }" and not job["kwargs"] and not job["import_path"], job
+        assert {arm: len(tasks) for arm, tasks in weak.items()} == {"abstain": 0, "echo": 2, "cite-all": 2}, weak  # the README quotes these
+        assert not (loop / "controls.json").exists(), "recording the five is the person's step: `controls` without --by shows the command"
+        assert "sai-loop" in controls.stdout and "--by '<your role>'" in controls.stdout
+        assert not list(run_dir.glob("controls-env*")), "the verified copy of the three agents is removed when the step ends"
 
         sampler = Sampler(DUMMY_KEY, PLANTED)
         sampler.start()
@@ -165,16 +191,61 @@ def test_prepare_controls_and_a_baseline_run_through_real_harbor_and_a_scripted_
         assert {(t["turns"], t["tool_calls"], t["tokens"]["input"]) for t in baseline["trials"]} == {(3, 2, 300)}, (
             "three model calls, two tool calls and 100 prompt tokens each, as the script gives them and Harbor's trajectory records them")
 
+        if COMPARE_GATE:
+            # The keep rule's gate. The baseline is measured on test (4 attempts each); the candidate is an unchanged copy of round 0's
+            # agent, `sai-loop card` seeds it, and its summary is made from the baseline's own job under its own arm: what is checked is
+            # the gate, not a better agent, and a second job of 72 trials would take ten minutes to say the same.
+            assert live("run", "--arm", "baseline", "--split", "test").returncode == 0, "\n".join(transcript[-2:])
+            carded = sai_loop("card", str(loop), "--round", "0", "--candidate", "tighter", "--lever", "prompt", "--hypothesis", "the same agent, to see the gate",
+                              "--change", "none", "--evidence", "eval:notes", env=env)  # fmt: skip
+            assert carded.returncode == 0, carded.stdout + carded.stderr
+            candidate = loop / "round-0" / "candidates" / "tighter" / "agent"
+            made = sai_loop("summarize", str(run_dir / "jobs" / "baseline-test"), "--run", str(loop), "--split", "test", "--arm", "tighter",
+                            "--agent", str(candidate), "--out", str(run_dir / "summaries" / "tighter-test.json"), env=env)  # fmt: skip
+            assert made.returncode == 0, made.stdout + made.stderr
+            blocked = live("compare", "--candidate", str(candidate))
+            assert blocked.returncode == 1 and "compare: NO DECISION" in blocked.stdout and "controls owed" in blocked.stdout, "\n".join(transcript[-2:])
+            assert "python -m live controls --by" in blocked.stdout, "the runner says how the controls are recorded"
+
+        # The person records the five (the runner takes the step only with their role): at the sealed floor of 15 % the suite is not
+        # gameable, though Echo and CiteAll each pass 2 of the 18 test tasks (11 %); at the engine's default 10 % it would be.
+        owed = live("status")
+        assert "controls: owed" in owed.stdout, owed.stdout
+        recorded = live("controls", "--by", "agent owner")
+        assert recorded.returncode == 0 and "controls: ok (recorded)" in recorded.stdout and "the suite is not gameable" in recorded.stdout, "\n".join(transcript[-2:])
+        assert "already summarized, skipping" in recorded.stdout, "recording runs no Harbor job again"
+        record = json.loads((loop / "controls.json").read_text(encoding="utf-8"))
+        assert record["by"] == "agent owner" and record["split"] == "test" and record["floor"] == 0.15 and record["gameable"] == []
+        assert record["judged"] == counts["test"] and not record["unjudged"]
+        assert {arm: stats["passes"] for arm, stats in record["arms"].items()} == {"oracle": counts["test"], "nop": 0, "abstain": 0, "echo": 2, "cite-all": 2}
+        assert {arm: stats["agent"] for arm, stats in record["arms"].items()} == {
+            "oracle": "oracle", "nop": "nop", "abstain": "sai_controls:Abstain", "echo": "sai_controls:Echo", "cite-all": "sai_controls:CiteAll"}  # fmt: skip
+
+        if COMPARE_GATE:
+            # With the controls recorded, the same compare gives a verdict (the person asks again, with their reason: a compare record is
+            # never replaced, and the first, which had none, is kept beside it).
+            summaries_dir = run_dir / "summaries"
+            again = sai_loop("compare", str(loop), "--round", "0", "--candidate", "tighter", "--baseline", str(summaries_dir / "baseline-test.json"),
+                             "--against", str(summaries_dir / "tighter-test.json"), "--again", "the five controls are recorded now", "--by", "agent owner", env=env)  # fmt: skip
+            assert again.returncode == 0 and re.search(r"compare: (KEEP|DROP)", again.stdout), again.stdout + again.stderr
+            assert (loop / "round-0" / "compare-tighter-1.json").is_file()
+
         status = live("status")
         assert status.returncode == 0 and "state: GO" in status.stdout, transcript[-1]
-        assert "measured so far: baseline on dev" in status.stdout and "controls: summarized for every split" in status.stdout
+        assert "controls: recorded, the suite is not gameable" in status.stdout, status.stdout
+        assert "measured so far: baseline on dev" in status.stdout and "controls: the five are summarized" in status.stdout
 
-        # the ledger holds the six control summaries and the baseline's, each with where it came from
+        # the ledger holds the nine control summaries and the baseline's, each with where it came from, and the record of the controls
         summaries = [entry for entry in ledger(loop) if entry["kind"] == "summary"]
         in_ledger = {(e["arm"], e["file"]) for e in summaries}
-        required_entries = {(arm, f"control-{arm}-{split}.json") for arm in ("oracle", "nop") for split in counts} | {("baseline", "baseline-dev.json")}
+        required_entries = ({(arm, f"control-{arm}-{split}.json") for arm in ("oracle", "nop") for split in counts}
+                            | {(arm, f"control-{arm}-test.json") for arm in degenerate} | {("baseline", "baseline-dev.json")})  # fmt: skip
+        if COMPARE_GATE:
+            required_entries |= {("baseline", "baseline-test.json"), ("tighter", "tighter-test.json")}
         assert len(in_ledger) == len(summaries), "no summary is registered twice"
-        assert required_entries <= in_ledger <= required_entries | {(a, f"control-{a}-test.json") for a in ("abstain", "echo", "cite-all")}
+        assert in_ledger == required_entries
+        [held] = [entry for entry in ledger(loop) if entry["kind"] == "controls"]
+        assert held["by"] == "agent owner" and held["gameable"] == [] and set(held["summaries"]) == {"oracle", "nop", *degenerate}
         entry = next(e for e in summaries if e["arm"] == "baseline")
         assert entry["agent"]["source"] == "as-run" and entry["agent"]["tree_sha256"], "the job holds the project it ran, and the ledger says which"
         assert entry["runner"]["model"] == "openai/nvidia/nemotron-3.5-super-vl-120b-a12b" and entry["runner"]["agent"] == "langgraph"

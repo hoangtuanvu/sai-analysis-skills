@@ -224,6 +224,23 @@ def make(module, name, tmp_path, **kwargs):
     return getattr(module, name)(logs_dir=tmp_path / "agent", model_name=None, **kwargs)
 
 
+def test_the_three_agents_declare_that_they_can_run_on_a_task_that_configures_an_mcp_server(shipped, monkeypatch):
+    """Harbor 0.27.0 refuses to start an agent that lacks `capabilities.mcp_servers` on a task whose task.toml configures an MCP
+    server (`ValueError: Agent 'sai-controls-abstain' does not support MCP servers`), and a custom agent is not one of its utility
+    agents (oracle, nop) that ignore the task's servers. The controls use no tools, so they ignore the servers too: they say so.
+    Found by running them on the deepagents-legal example's tasks, whose agent needs an MCP server; every trial raised."""
+    module = load_controls(shipped.folder, monkeypatch)
+    for agent in (module.Abstain, module.Echo, module.CiteAll):
+        assert agent.capabilities.mcp_servers is True, agent.__name__
+    declared = [name for name in module.Abstain.capabilities.FIELDS if getattr(module.Abstain.capabilities, name)]
+    assert declared == ["mcp_servers"], "nothing else is claimed: they answer in files, with no model, no skills and no trajectory"
+
+
+def test_a_harbor_from_before_capabilities_were_declared_still_imports_the_module(shipped, monkeypatch):
+    module = load_controls(shipped.folder, monkeypatch, capabilities=False)
+    assert module.Abstain.name() == "sai-controls-abstain" and "capabilities" not in module.Control.__dict__, "nothing to declare to it"
+
+
 def test_abstain_writes_its_refusal_and_an_empty_tool_log_to_the_artifacts(shipped, monkeypatch, tmp_path):
     module = load_controls(shipped.folder, monkeypatch)
     environment = run_agent(make(module, "Abstain", tmp_path), "Câu hỏi bất kỳ?", tmp_path / "box")
@@ -429,5 +446,6 @@ def test_exports_md_says_what_the_controls_are_and_how_to_run_them():
                   "empty tool log", "behavior_unchecked", "the references the cases name", "no model", "--ak pool=",
                   "--ak refusal=", "sai-loop controls", "a window of the pool's references", "`window` (how many references a reply may "
                   "cite beyond the evidence", "never the whole of a pool larger than the cap", "the instruction's sha256", "citations_within_cap",
-                  "no window is chosen with a task's answer in sight", "CiteAll passes only a case whose required evidence is in its window"):
+                  "no window is chosen with a task's answer in sight", "CiteAll passes only a case whose required evidence is in its window",
+                  "`capabilities.mcp_servers`", "does not support MCP servers"):
         assert words in EXPORTS_MD, words
