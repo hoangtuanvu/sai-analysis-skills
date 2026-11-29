@@ -11,27 +11,40 @@ import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from . import __version__, ledger, power
-from .card import write_card
+from . import __version__, controls_env, ledger, power
 from .brief import build_brief
+from .card import write_card
 from .compare import DROP, KEEP, console, run_compare
+from .controls import parse_summaries, record_controls, report as controls_report
 from .final import run_final
 from .frozen import check_frozen
 from .protect import guard_texts
 from .refusals import Refusal
 from .rescope import parse_levers, read_surfaces, rescope_run
 from .rounds import accept_round, compute_status, format_status, record_holdout
-from .rules import parse_attempts, parse_tasks
+from .rules import DEFAULT_CONTROLS_FLOOR, MAX_CONTROLS_FLOOR, parse_attempts, parse_tasks
 from .scan import kinds_line, report, scan_candidate, write_scan
 from .start import init_run
+from .suite import judged_count
 from .summarize import summarize_job
 from .traces import build_traces, telemetry_warning
 from .workspace import Run, check_text
 
 
+class _Parser(argparse.ArgumentParser):
+    """A parser that takes a long option whole. argparse takes any unambiguous prefix of one, so `compare ... --with x` would be
+    `--without-controls x`, and an ask rule, which matches the whole flag in the command's text, would never fire for it: a flag
+    that stands for a person is written out. `allow_abbrev` is not inherited by a subparser, but the class is (`add_subparsers`
+    makes each subparser of its parent's class), so no command is left out."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **{**kwargs, "allow_abbrev": False})
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="sai-loop", description=(__doc__ or "").splitlines()[0])
+    parser = _Parser(prog="sai-loop", description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--version", action="version", version=f"sai-loop {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="command")
 
@@ -56,6 +69,9 @@ def _parser() -> argparse.ArgumentParser:
     init.add_argument("--gain-alpha", type=float, default=0.10, dest="gain_alpha",
                       help="the level the chance of a gain in total passes must be below for a KEEP (a one-sided Fisher exact p; "
                            "default 0.10; 1 turns the gain test off, and the rule is then the screen for harm alone)")
+    init.add_argument("--controls-floor", type=float, default=DEFAULT_CONTROLS_FLOOR, dest="controls_floor",
+                      help="the share of the judged tasks a degenerate control (abstain, echo or cite-all) may pass before the suite is "
+                           f"called gameable, from 0 to {MAX_CONTROLS_FLOOR:g} (default {DEFAULT_CONTROLS_FLOOR:g}; sealed with the rules)")
     init.add_argument("--min-judged-tasks", type=int, dest="min_judged_tasks",
                       help="the judged tasks a compare needs before it gives a verdict (default 10, or half of the test tasks "
                            "where there are fewer than 20)")
@@ -89,9 +105,29 @@ def _parser() -> argparse.ArgumentParser:
     compared.add_argument("--again", metavar="REASON",
                           help="compare this candidate again, and say why: a compare record is never replaced, so the first is kept "
                                "beside the new one; it is the person's call, so it needs --by")
+    compared.add_argument("--without-controls", metavar="REASON", dest="without_controls",
+                          help="compare though the controls are owed or the suite is gameable, and say why: the person's call, so it "
+                               "needs --by, and the record, the ledger and every report say it")
     compared.add_argument("--by", metavar="ROLE",
-                          help="the role of the person asking for another compare, such as 'agent owner': needed with --again, "
-                               "and recorded")
+                          help="the role of the person asking for another compare or for one without the controls, such as 'agent "
+                               "owner': needed with --again or --without-controls, and recorded")
+
+    controlled = sub.add_parser("controls", help="record the controls (oracle, nop, abstain, echo and cite-all, measured on test) and "
+                                                 "whether they make the suite gameable")
+    controlled.add_argument("run", type=Path)
+    controlled.add_argument("--summary", required=True, action="append", default=[], metavar="NAME=FILE",
+                            help="a control's summary on the test split, from `summarize`: give oracle, nop, abstain, echo and "
+                                 "cite-all once each, and baseline (the agent under study's) if you have it")
+    controlled.add_argument("--by", required=True, metavar="ROLE",
+                            help="the role of the person recording the controls, such as 'agent owner': required, and recorded")
+    controlled.add_argument("--again", metavar="REASON",
+                            help="record the controls again, and say why: a record is never replaced, so the first is kept beside it")
+
+    envd = sub.add_parser("controls-env", help="check the code of the three degenerate controls against the run's frozen suite and "
+                                               "copy it to a new folder of its own: the PYTHONPATH to run them with")
+    envd.add_argument("run", type=Path)
+    envd.add_argument("--out", required=True, type=Path, metavar="DIR",
+                      help="a folder that does not exist yet: it is made new, mode 0700, and holds the two verified files")
 
     status = sub.add_parser("status", help="where the run is, what is decided, what is owed, and whether to STOP")
     status.add_argument("run", type=Path)
@@ -177,12 +213,12 @@ def _init(args: argparse.Namespace) -> int:
     rules = init_run(args.run, suite=args.suite, tasks=parse_tasks(args.tasks), agent=args.agent, ethos=args.ethos,
                      rounds=args.rounds, candidates=args.candidates, stop_after_no_keep=args.stop_after_no_keep,
                      attempts=parse_attempts(args.attempts) if args.attempts else None, alpha=args.alpha,
-                     gain_alpha=args.gain_alpha, min_judged_tasks=args.min_judged_tasks)
+                     gain_alpha=args.gain_alpha, min_judged_tasks=args.min_judged_tasks, controls_floor=args.controls_floor)
     counts = ", ".join(f"{split} {entry.count}" for split, entry in rules.tasks.items())
     print(f"made {os.path.abspath(args.run)}: rules.yaml, LOG.md, frozen/ and round-0/agent/")
     print(f"frozen: the suite, tasks ({counts}), the ethos and the baseline agent; the engine checks them on every "
           "command that reads the tasks")
-    for note in power.notes(rules):
+    for note in power.notes(rules, judged_count(Run(Path(os.path.abspath(args.run)), rules), rules.keep_split)):
         print(f"note: {note}")
     print("next: measure round-0/agent on dev and test, then `sai-loop status` says what is owed")
     return 0
@@ -224,7 +260,8 @@ def _scan_diff(args: argparse.Namespace) -> int:
 
 def _compare(args: argparse.Namespace) -> int:
     run = Run.open(args.run)
-    comparison = run_compare(run, args.round, args.candidate, args.baseline, args.against, again=args.again, by=args.by)
+    comparison = run_compare(run, args.round, args.candidate, args.baseline, args.against, again=args.again, by=args.by,
+                             without_controls=args.without_controls)
     print(f"compare: {comparison.decision}")
     for line in console(comparison):
         print(line)
@@ -234,6 +271,25 @@ def _compare(args: argparse.Namespace) -> int:
         print(f"advisory: {note}")
     print(f"wrote round-{args.round}/compare-{args.candidate}.json and round-{args.round}/compare-{args.candidate}.md")
     return 0 if comparison.decision in (KEEP, DROP) else 1
+
+
+def _controls(args: argparse.Namespace) -> int:
+    files = parse_summaries(args.summary)
+    run = Run.open(args.run)
+    record = record_controls(run, files, by=args.by, again=args.again)
+    for line in controls_report(record):
+        print(line)
+    print(f"next: `sai-loop status {args.run}` says what is owed")
+    return 1 if record["gameable"] else 0
+
+
+def _controls_env(args: argparse.Namespace) -> int:
+    run = Run.open(args.run)
+    verified = controls_env.verify(run)
+    out = controls_env.make_copy(verified, args.out)
+    for line in controls_env.report(verified, out):
+        print(line)
+    return 0
 
 
 def _status(args: argparse.Namespace) -> int:
@@ -383,7 +439,8 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {"init": _init, "veri
                                                              "card": _card, "scan-diff": _scan_diff, "compare": _compare,
                                                              "status": _status, "accept": _accept, "holdout": _holdout,
                                                              "rescope": _rescope, "summarize": _summarize, "final": _final, "traces": _traces, "brief": _brief,
-                                                             "log": _log}
+                                                             "log": _log, "controls": _controls,
+                                                             "controls-env": _controls_env}
 
 
 def main(argv: list[str] | None = None) -> int:

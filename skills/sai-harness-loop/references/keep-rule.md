@@ -18,14 +18,20 @@ total passes against the agent under study's, over all trials, gives a p below g
 passes shows no gain, and gain_alpha 1 turns this test off). A drop that is not significant is
 listed, to be read before anything is accepted, and does not block. Otherwise DROP.
 A trial passes when its reward is 1. If either side has a void or a missing trial the result is
-INCOMPLETE, and if the attempts per task differ between the two sides, or fewer than
-min_judged_tasks tasks are judged, there is NO DECISION: neither is a verdict. The splits, the
-attempts, alpha, min_judged_tasks, this rule and the stop rule never change during a run, and
-gain_alpha changes only through rescope, which records the old level, the new one and why.
+INCOMPLETE, and if the attempts per task differ between the two sides, fewer than
+min_judged_tasks tasks are judged, or the run's controls are not recorded or say the suite is
+gameable (a degenerate control passes more than controls_floor of the judged tasks, or as large a
+share of them as the agent under study), there is NO DECISION: none of these is a verdict. The
+person who owns the run may compare without the controls, with --without-controls and a reason,
+which the record keeps. The splits, the attempts, alpha, min_judged_tasks, controls_floor, this
+rule and the stop rule never change during a run, and gain_alpha changes only through rescope,
+which records the old level, the new one and why.
 ```
 
 `alpha` is 0.05, `gain_alpha` is 0.10 and `min_judged_tasks` is 10, or half of the test tasks (rounded up) where there are fewer than
-20, unless `init` was given `--alpha`, `--gain-alpha` or `--min-judged-tasks`; all three are in `rules.yaml` and sealed. `--gain-alpha 1`
+20, unless `init` was given `--alpha`, `--gain-alpha` or `--min-judged-tasks`; all three are in `rules.yaml` and sealed. `controls_floor`
+is 0.10 unless `init` was given `--controls-floor` (0 to 0.5), and is sealed as well: the share of the judged tasks a degenerate control may
+pass (the controls, below), which `rescope` can't move. `--gain-alpha 1`
 turns the gain test off, and the rule is then the screen for harm alone, which keeps a change that does nothing about as often as a
 coin lands heads (below); `init` and `status` say so. `rescope --gain-alpha P --reason TEXT` changes the level of a run that has
 begun, for a team that finds it underpowered: the history keeps the old level, the new one and the reason, and a compare records
@@ -53,7 +59,7 @@ the level it used.
 | `KEEP` | the rule's conditions all hold | 0 | the person who owns the run reads the flipped trials, then may `accept` the candidate |
 | `DROP` | they do not | 0 | the agent under study stays; the next candidate starts from it |
 | `INCOMPLETE` | either side has a void or a missing trial | 1 | re-run what compare names, then compare again: no verdict |
-| `NO DECISION` | the trials per task differ between the sides, or the sides have different tasks, or fewer tasks are judged than `min_judged_tasks` (every task unjudged included) | 1 | measure both the same way, or with more judged tasks, then compare again; for unjudged tasks, read the replies: no verdict |
+| `NO DECISION` | the trials per task differ between the sides, or the sides have different tasks, or fewer tasks are judged than `min_judged_tasks` (every task unjudged included), or the controls are owed or the suite is gameable (below) | 1 | measure both the same way, or with more judged tasks, then compare again; for unjudged tasks, read the replies; for the controls, record them or fix the eval: no verdict |
 
 INCOMPLETE comes before NO DECISION. Neither is a DROP, and neither can be accepted without a stated reason.
 
@@ -90,7 +96,7 @@ spread. It needs enough trials to show a gain at all. With 30 tasks at four atte
 than a baseline that passes half of them (9 points) to be below 0.10, and at two attempts (60 trials a side) 8 more (13 points). With 40
 trials a side, 10 passes against 20 is p = 0.018, a gain shown; 20 against 23 is p = 0.33, which is not. That is why `test` has four
 attempts by default, and why `init` and `status` print an `underpowered` note where the table below gives a real gain of 15 points less
-than an 80 % chance of a KEEP: at one, two or three attempts.
+than an 80 % chance of a KEEP, for the run's own judged test tasks and attempts: at 30 tasks, at one, two or three attempts, and at fewer tasks at more.
 
 ## What a KEEP says
 
@@ -116,26 +122,85 @@ does nothing 3 to 5 % of the time, and a loss at most 0.2 % of the time: the gai
 conservative on these tasks, which is why the no-change column is under its `gain_alpha` of 10 %: both agents are measured on the same
 tasks, and a test over all the trials counts the differences between tasks as noise.
 
-The fourth column, a real gain with the gain test, is the one `init` and `status` read (`sai_loop/power.py`, held to this table by the
-tests). It is the best case in four ways. The gain is the same on every task, where a real fix helps some tasks and not others. The tasks are 30, and fewer give
-a run less power (`init` says where the run has fewer test tasks than the table). The pass rates are those above, and tasks that always
-or never pass show nothing. And `alpha` is 0.05 and `gain_alpha` 0.10: a smaller `gain_alpha` keeps fewer real gains, a larger one more
-(and more changes that do nothing).
+The fourth column, a real gain with the gain test, is the 30-task row of the grid below; `init` and `status` read it for the run's own judged
+test tasks, at the run's own `alpha` and `gain_alpha`. It is the best case in four ways. The gain is the same on every task, where a
+real fix helps some tasks and not others. The tasks are as many as the run's judged test tasks, in the table's proportions, and fewer give a run less
+power. The pass rates are those above, and tasks that always or never pass show nothing. And a smaller `gain_alpha` keeps fewer real gains, a larger
+one more (and more changes that do nothing).
+
+**By judged test tasks.** The table above is for 30 tasks. `init` and `status` work the chance out for the run's own judged test tasks (its test
+tasks less those no check judges), with the tasks in the table's proportions (40 % of them pass 80 % of the time, 30 % half the time, 30 % 15 % of the
+time) and the same gain on every task. They read the grid below where the size is on it (the default rule, a seeded simulation of 2,000 comparisons
+for one to four attempts and 1,000 for five to eight, as above), and for any size off the grid, and for a run whose `alpha` or `gain_alpha` is not the
+default, the engine simulates the others, once, off the grid (`sai_loop/power.py`, which the tests hold to the rule draw for draw). The share kept
+for a real gain of 15 points, the default rule:
+
+| judged test tasks | 1 attempt | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| 10 | 13.1 % | 21.2 % | 36.9 % | 44.3 % | 48.8 % | 63.3 % | 67.0 % | 73.1 % |
+| 20 | 21.2 % | 44.3 % | 63.3 % | 73.5 % | 81.5 % | 86.5 % | 89.7 % | 93.3 % |
+| 30 | 36.9 % | 63.3 % | 77.5 % | 87.8 % | 90.2 % | 92.7 % | 95.4 % | 96.3 % |
+| 50 | 49.0 % | 82.3 % | 93.0 % | 96.0 % | 95.9 % | 90.3 % | 95.8 % | 94.8 % |
+| 100 | 82.3 % | 97.7 % | 99.7 % | 97.4 % | 91.5 % | 85.1 % | 91.2 % | 91.0 % |
+
+Read it by both numbers. Ten tasks never reach four in five at eight attempts, twenty need five, thirty need four, and a hundred reach it at one. And
+more tasks can keep a real gain less often at many attempts: each task and each check is tested for a drop on its own, at `alpha`, with no correction
+for how many there are, so at 100 tasks a drop by chance blocks more often at six attempts than at three. A run is underpowered where its own cell is
+under 80 %: `init` says so with both numbers and what would do, as the simulation gives it and not as a rule of thumb (the tasks and the attempts are sealed,
+so the fix is a new `init`): every number of attempts from one to eight that reaches four in five at the run's own tasks, with the one nearest to its own named
+(`--attempts test=4 (any of 1 to 4 would do)`); more judged tasks only where a larger size of the table raises the chance; and, where more is not better, the
+reason. That is the limit above: the drop tests have no correction for how many tasks and checks there are, so 300 tasks at eight attempts keep a real gain about
+72 % of the time and 1000 tasks about 32 %, and at one to four attempts almost always, and the note then says to use fewer attempts, never more tasks. Where no
+number of attempts up to eight reaches four in five, it names the size of the table that does, or, where the table has none, what lowers the blocks: a smaller
+`--alpha` (fewer chance drops blocked, and fewer real ones) or a larger `--gain-alpha` (less evidence of a gain asked for).
 
 A KEEP is still a hypothesis that survived one measurement. Read the p beside it before you accept (one near `gain_alpha` is weak), the
 flipped trials, and then the holdout, read once at the end, which says whether it was a gain.
+
+## The controls
+
+The rule keeps what raises the scores, and a verifier that scores a reply can be passed by a reply that is no answer. So before the first
+compare a run measures five control arms on the test split and records them with `sai-loop controls` (`controls.json`, which
+references/contracts.md describes field by field):
+
+| control | what it is | what it must score |
+|---|---|---|
+| `oracle` | Harbor's agent that reads the reference answer | 1 on every task: a task it fails is broken |
+| `nop` | Harbor's agent that does nothing | 0 on every task: a task it passes is broken |
+| `abstain` | a polite refusal in the pack's language, which cites nothing | low: a task it passes is weak |
+| `echo` | the instruction repeated | low: a task it passes is weak |
+| `cite-all` | one answer that cites a window of the corpus's references (as many as a reply may cite beyond the evidence, 10; the whole corpus where it is no larger), from a start the instruction chooses | low: a task it passes is weak |
+
+The last three are agents that use no model, which the Harbor export writes in `controls/` beside its tasks. They need one attempt of each task,
+since a degenerate control answers the same every time (the run's attempts are for the agents under study), and a task one passes in any attempt counts as passed.
+
+- **Gameable.** The suite is gameable where a degenerate control passes more than `controls_floor` of the judged tasks (10 % by default,
+  sealed with the rules), or as large a share as the baseline passes of its trials: the baseline does no better than a strategy that
+  is no answer, so a gain over it says nothing. A control that passes nothing is never one. An unjudged task (below) is passed by a
+  refusal by design, so it counts toward none of them, as it counts toward no verdict.
+- **What compare does.** It gives NO DECISION until the controls are recorded (`controls owed`) and again where the suite is gameable (`suite
+  gameable: <control>`), before it works out a verdict: the record holds the two arms' numbers and no flipped task, no p-value and no verdict. `status` lists the
+  controls first among what is owed. The baseline is held to the recorded controls again at every compare, since the controls were usually
+  recorded before it was measured.
+- **What to do.** A weak task is the eval's fault, and the eval is frozen: fix the eval with the experts (a check, a case, a question) and
+  start a new run, never by editing a frozen task mid-run. Only the person who owns the run may go on without the controls, with `compare`'s
+  flag `--without-controls` (and `--by ROLE`): the compare record, its ledger entry and every report say so.
+- **What it does not catch.** Three degenerate strategies, and a share of the judged tasks they pass below the floor, which the record names for
+  the experts to read; any other trick of a verifier (a reply that holds a text a check looks for, say) that the team can write as an agent it
+  can add to its own controls, and none of this says the agent under study answers well.
 
 ## What the rule does not catch
 
 Two things the rule leaves to a person, and what guards each.
 
-- **An agent that always abstains can be KEPT.** A task whose right reply is to abstain passes an agent that always abstains. Where the
-  baseline fails every task that has an answer, such an agent loses nothing on them (0 of 4 to 0 of 4 blocks nothing) and gains on every
-  task where abstaining is right, so the rule sees only a gain: it is KEPT against a baseline that fails every answerable task. Against
-  a baseline that answers some, the abstainer loses them and the drops block. Only a degenerate-strategy control guards the first case:
-  an agent that always abstains and an agent that cites everything, run beside oracle and nop, where a task they pass is a weak task.
-  That is a follow-up, not yet run by anything here (`SKILL.md`, step 4); until it is, the flipped trials a person reads before
-  accepting are what show it.
+- **An agent that always abstains is KEPT where nothing guards against it.** A task whose right reply is to abstain passes an agent that
+  always abstains. Where the baseline fails every task that has an answer, such an agent loses nothing on them (0 of 4 to 0 of 4 blocks
+  nothing) and gains on every task where abstaining is right, so the rule sees only a gain: it is KEPT against a baseline that fails every
+  answerable task. Against a baseline that answers some, the abstainer loses them and the drops block. What guards the first case is a
+  degenerate-strategy control: an agent that always abstains, an agent that cites a handful of provisions and one that repeats the question, run beside
+  oracle and nop, where a task they pass is a weak task. `sai-loop controls` records them and flags the suite GAMEABLE (the controls,
+  above), and `compare` gives no verdict until it is not. A person who compares without them gives a reason and a role, and a keep
+  made so carries both into its decision, the `status` line and the final report of the agent that change reached.
 - **A task that loses most of its passes can still be KEPT.** One task is tested on its own at `alpha` 0.05, so at four attempts only a
   task that goes from 4 of 4 to 0 of 4 blocks: 4 of 4 to 0 of 4 is p = 0.014, and 4 of 4 to 1 of 4 is p = 0.071, which does not. A
   candidate that loses most of a task and gains elsewhere is still a KEEP, and the task is listed for the person, who reads its trials
@@ -229,6 +294,12 @@ each agent and the differences, once, and no verdict, since the keep rule choose
 
 The calls behind the rule, so that a later reader does not have to guess them, and the day each was made.
 
+- **2026-11-29, the controls.** `sai-loop controls` records five control arms before the first compare, and `compare` gives NO DECISION until
+  they are recorded and the suite is not gameable, because the rule alone kept an agent that always abstains against a baseline that fails every
+  answerable task. The floor is `controls_floor`, 0.10 of the judged tasks by default, sealed at `init` (0 to 0.5) and moved by nothing; the
+  baseline is held to the recorded controls at each compare. A weak task ends the run (the eval is fixed for the next one), and the person
+  may compare without the controls, with a reason that is recorded.
+
 - **2026-11-28, the drops.** A drop blocks a KEEP only where it is significant (a one-sided Fisher exact p below `alpha`): "no task
   passes even once fewer" kept a real gain of 15 points 1.2 % of the time at two attempts.
 - **2026-11-29, the gain.** The gain test is the default: a KEEP needs `improvement_p` below `gain_alpha` (0.10), because the screen alone
@@ -236,10 +307,20 @@ The calls behind the rule, so that a later reader does not have to guess them, a
   with the rest; `rescope` may change it, and the history and `LOG.md` record the old level, the new one and the reason; 1 turns the
   test off. "As many trials and more checks" reaches a KEEP only with the test off.
 - **2026-11-29, the attempts.** `test` has four attempts by default (it had two; `holdout` keeps three and `dev` one): at two a real
-  gain of 15 points is kept 63 % of the time, at four 88 %. `init` and `status` print an `underpowered` note where the table gives a
-  real gain under 80 %, with the table's assumptions, and say so where the gain test is off.
+  gain of 15 points is kept 63 % of the time, at four 88 %. `init` and `status` print an `underpowered` note where the chance of keeping
+  a real gain, for the run's own judged test tasks and attempts, is under 80 %, with the simulation's assumptions, and say so where the gain test is off.
+- **2026-11-29, the note.** The `underpowered` note reads the judged test tasks as well as the attempts (it had read the attempts alone, for 30
+  tasks): a real gain is kept 88 % of the time at 30 tasks and four attempts, 44 % at 10, 74 % at 20 and 13 % at 3, so a run of ten tasks was told
+  nothing at four attempts. The chance is a seeded simulation of the rule, held to compare.py draw for draw, cached as a grid and simulated for
+  other sizes and the run's own levels; a run with fewer judged tasks than `min_judged_tasks` is told that every compare gives NO DECISION.
+- **2026-11-29, the note's advice.** The note had said to use more attempts, or more judged tasks, whatever the run's own numbers: at many tasks
+  both make the chance fall (300 tasks at eight attempts keep a real gain about 72 % of the time, 1000 tasks about 32 %), because the per-task and
+  per-check drop tests have no correction for how many there are. It now says what the simulation gives for the run: the attempts that reach
+  four in five (the nearest to the run's own named, the range given), more tasks only where a larger size of the table raises the chance, and,
+  where more is not better, why. The missing correction is a known limit of this rule, left open below.
 - **Left open.** A paired test of the same tasks measured twice (the test here is over all trials, and conservative for tasks measured
-  twice), and a gain that differs by task (the table gives every task the same gain).
+  twice), a gain that differs by task (the table gives every task the same gain), and a correction for how many tasks and checks are tested for
+  a drop on their own (a Bonferroni or Holm step, or one test over all the tasks), which would let more tasks and attempts only help.
 
 ## Where the rule comes from
 

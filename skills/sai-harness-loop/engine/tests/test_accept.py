@@ -27,7 +27,7 @@ def test_a_keep_is_carried_into_the_next_round(loop, run, tmp_path):
     assert "accepted A" in done.out and "round-1/agent" in done.out
     record = read_json(run / "round-0" / "decision.json")
     assert record == {"schema": "sai-loop/decision/1", "round": 0, "outcome": "kept", "candidate": "A",
-                      "lever": "prompt", "compare": "KEEP", "by_judgement": None, "scan": "clean",
+                      "lever": "prompt", "compare": "KEEP", "by_judgement": None, "controls_waived": None, "scan": "clean",
                       "next_agent_tree_sha256": tree_sha256(run / "round-1" / "agent"), "by": TEST_ROLE, "at": NOW,
                       "compare_sha256": sha256_of(run / "round-0" / "compare-A.json"),
                       "ledger_head_sha256": ledger_head(run)}

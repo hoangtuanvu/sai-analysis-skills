@@ -134,6 +134,32 @@ REFUSALS: dict[str, str] = {
                            "or run where the network is up, then run traces again (nothing was written)",
     "compass-helper-failed": "the Compass conversion helper failed ({why}): Compass was installed, so this is not a missing network; "
                              "nothing was written, and its message is not shown, since it may quote a trajectory",
+    "controls-names": "--summary {problem}: the controls are oracle, nop, abstain, echo and cite-all, each given once as NAME=FILE "
+                      "(the agent under study's summary, as baseline=FILE, is the one more that is optional)",
+    "controls-arm": "{name} {what}: the {control} control is the job that ran {agent}, summarised with --arm {control}; give that "
+                    "job's summary",
+    "controls-options": "{name} is of a job that ran the {control} control with {what}: a control runs as the export wrote it, with "
+                        "nothing handed to it (an option such as `--ak pool=` changes what it replies, and an import path makes Harbor "
+                        "run another class than the name says): run it again without, and summarise the job again",
+    "controls-env-suite": "{problem}: the degenerate controls are those of the test split's suite.json as the Harbor export wrote it, "
+                          "with the hashes of its controls/ files, and a run's suite never changes: start a new run from a current "
+                          "export of the test split",
+    "controls-code-changed": "{what} (in {where}): the code the controls would import is not what the run's frozen suite.json names, "
+                             "so nothing was copied: restore the files of the export, then run controls-env again",
+    "controls-env-out": "{path} {problem}: give a folder that does not exist, in a folder that does: controls-env makes it new, "
+                        "with only its owner able to enter it, so that no other file is in it",
+    "controls-incomplete": "the {control} control's summary {what}: every task of the test split needs a trial that isn't void, so "
+                           "run what is missing (one attempt is enough: the controls use no model), summarise the job again, then "
+                           "record the controls again",
+    "controls-broken": "{what}: a task the oracle fails or nop passes is broken (its verifier, its reference answer or its "
+                       "environment): fix the eval with the experts and start a new run, since the tasks of a run never change; "
+                       "nothing was recorded",
+    "controls-exist": "this run's controls were recorded at {at}: a record is never replaced, since it is what compare rests on; "
+                      "give --again REASON to record them again, and the first record is kept beside the new one",
+    "controls-edited": "controls.json isn't what `sai-loop controls` wrote (its hash isn't the ledger's): record the controls again "
+                       "with --again REASON, which keeps the edited file beside the new one",
+    "controls-tasks-differ": "the controls ran other versions of {tasks} than {other} did (the content hashes Harbor made of the "
+                             "tasks differ): run them again on the tasks {other} ran, so that every arm measured the same tasks",
     "no-candidate-agent": "{path} isn't a folder: `sai-loop card` seeds it from the round's agent, so run it, then edit "
                           "the copy",
 }

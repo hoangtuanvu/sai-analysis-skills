@@ -40,7 +40,7 @@ from .workspace import Run, copy_agent, git_tracked
 
 MAX_FILE = 2_000_000
 RUN_FILE = re.compile(r"^(rules\.(yaml|json)|rules-history\.jsonl|scan\.json|compare-.*|decision\.json|holdout\.json|final(-\d+)?\.(json|md)"
-                      r"|ledger\.jsonl|LOG\.md|card\.yaml)$", re.IGNORECASE)
+                      r"|controls(-\d+)?\.json|ledger\.jsonl|LOG\.md|card\.yaml)$", re.IGNORECASE)
 NOTE = re.compile(r"^- \S+ \[round (\d+)\] note: (.*)$")
 
 BRIEF_TEXT = """\
@@ -90,7 +90,8 @@ def orchestrator_settings() -> dict:
     person at the prompt, so that the agent does not take them on its own."""
     return {"permissions": {"ask": [
         "Bash(*sai-loop accept*)", "Bash(*sai-loop holdout*)", "Bash(*sai-loop rescope*)", "Bash(*sai-loop compare*--again*)",
-        "Bash(*sai-loop final*--again*)", "Bash(*--approved*)", "Bash(*--by-judgement*)", "Bash(*--endpoint-cleared*)", "Bash(*--attempts-override*)",
+        "Bash(*sai-loop controls*--again*)", "Bash(*sai-loop final*--again*)", "Bash(*--approved*)", "Bash(*--by-judgement*)",
+        "Bash(*--endpoint-cleared*)", "Bash(*--attempts-override*)", "Bash(*--without-controls*)", "Bash(*--controls-floor*)",
         "Bash(*--early*)"]}}
 
 

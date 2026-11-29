@@ -110,7 +110,8 @@ def test_the_sections_are_the_house_ones_in_order():
 
 
 def test_the_skill_stays_a_page_a_reader_can_hold():
-    assert 12_000 < len(TEXT.encode("utf-8")) < 42_000
+    """The controls step (record five control arms before round 0) took the page from 42,000 to about 43,000 bytes: the bound is 44,000."""
+    assert 12_000 < len(TEXT.encode("utf-8")) < 44_000
 
 
 def test_the_skill_points_at_what_it_relies_on():
@@ -185,7 +186,8 @@ def test_the_skill_says_what_the_gain_test_is_and_that_test_has_four_attempts():
     for words in ("[--attempts dev=1,test=4,holdout=3] [--alpha P] [--gain-alpha P]",
                   "`--gain-alpha` (0.10) the level the chance of a gain must be below for one (1 turns that test off)",
                   "`init` and `status` print an `underpowered` note", "less than an 80 % chance of a KEEP",
-                  "30 tasks, a 51.5 % base pass rate", "and say so where the gain test is off",
+                  "the judged test tasks and the attempts", "(the grid in `references/keep-rule.md`)",
+                  "and say so where the gain test is off",
                   "and its gain is shown (the chance of a gain this large if the agents were the same, over all trials, is below gain_alpha)",
                   "[--surfaces FILE] [--gain-alpha P] --reason TEXT", "or the level of the gain test",
                   "its `note:` lines say again what `init` said of the run's power"):
@@ -220,7 +222,9 @@ def test_the_rules_say_plainly_that_the_seals_and_the_ledger_are_tamper_evident_
 def test_the_rules_say_the_deny_rules_name_the_tasks_and_the_suite_too_and_compare_again_is_asked():
     rules_text = flat(part(TEXT, "## Rules (non-negotiable)"))
     assert "deny the run's folder, the folders of the dev, test and holdout tasks and the suite that `rules.yaml` names, and the engine" in rules_text
-    assert "(`--approved`, `--by-judgement`, `--endpoint-cleared`, `--attempts-override`, `--again` of `compare`)" in rules_text
+    assert ("(`--approved`, `--by-judgement`, `--endpoint-cleared`, `--attempts-override`, `--early`, `--controls-floor` of `init`, "
+            "`--again` of `compare`, `controls` and `final`, and `--without-controls` of `compare`)") in rules_text
+    assert "take a flag whole and no abbreviation of one (`--with` is not `--without-controls`)" in rules_text
     assert "with `--by` and their role, which the record keeps and the engine requires" in rules_text
 
 
@@ -272,7 +276,8 @@ def harbor_runs(text: str) -> list[tuple[str, str]]:
             for m in re.finditer(r"harbor run\b", text)]
 
 
-@pytest.mark.parametrize("name,text", [("SKILL.md", TEXT), ("on-prem.md", ONPREM), ("rounds.py", read(SKILL / "engine" / "sai_loop" / "rounds.py"))])
+@pytest.mark.parametrize("name,text", [("SKILL.md", TEXT), ("on-prem.md", ONPREM), ("rounds.py", read(SKILL / "engine" / "sai_loop" / "rounds.py")),
+                                       ("controls.py", read(SKILL / "engine" / "sai_loop" / "controls.py"))])
 def test_every_harbor_run_shown_turns_telemetry_off_and_names_its_agent(name, text):
     found = harbor_runs(text)
     assert found, f"{name} shows no Harbor run"
@@ -375,15 +380,57 @@ def test_no_maturity_label_is_copied_into_the_skill_and_the_catalog_is_pointed_a
     assert not re.search(r"\|\s*(beta|research preview|preview|no label)", stack, re.IGNORECASE)
 
 
-def test_every_executable_file_of_a_candidate_is_read_by_a_person_and_the_degenerate_controls_are_a_follow_up():
+def test_every_executable_file_of_a_candidate_is_read_by_a_person():
     rules_text = flat(part(TEXT, "## Rules (non-negotiable)"))
     for words in ("Every executable file a candidate adds or changes", "`middleware.py`", "anything under `tools/`", "a script in a skill",
                   "The person reads each of them first"):
         assert words in rules_text, words
+
+
+def test_the_eval_step_sends_the_controls_to_the_step_that_records_them():
     eval_step = flat(part(TEXT, "## 4. The eval"))
-    for words in ("A follow-up, not yet run by anything here", "an agent that always abstains", "one that cites everything",
-                  "beside oracle and nop"):
+    assert "A follow-up, not yet run by anything here" not in eval_step
+    for words in ("Run the controls on every split before round 0", "oracle", "nop", "the controls of step 5"):
         assert words in eval_step, words
+
+
+def test_the_controls_step_comes_before_round_zero_and_says_what_to_do_if_the_suite_is_gameable():
+    freeze = part(TEXT, "## 5. Freeze")
+    assert freeze.index("### Controls") > freeze.index("sai-loop init") and "## 6. A round" in TEXT
+    step = flat(part(TEXT, "### Controls"))
+    for words in ("before round 0", "oracle", "nop", "abstain", "echo", "cite-all", "sai_controls:Abstain", "sai_controls:Echo",
+                  "sai_controls:CiteAll", "PYTHONPATH=", "HARBOR_TELEMETRY=0", "-k 1", "no model", "sai-loop summarize",
+                  "--arm cite-all", "sai-loop controls", "--summary oracle=", "--by", "controls owed", "NO DECISION",
+                  "suite gameable", "a task a control passes is weak", "fix the eval with the experts", "start a new run",
+                  "never by editing a frozen task", "--without-controls", "the person", "judged tasks", "unjudged",
+                  "sai-loop controls-env <run> --out <a new folder>", "hashes of the frozen suite", "mode 0700",
+                  "Never `PYTHONPATH` the export's own folder", "give them no `--ak`"):
+        assert words in step, words
+    assert "sai-loop controls" in flat(part(TEXT, "## 6. A round")) or "controls" in flat(part(TEXT, "## 6. A round"))
+
+
+def test_the_orchestrators_settings_ask_the_person_before_a_compare_without_the_controls():
+    import json
+    asked = json.loads(read(SKILL / "references" / "settings-orchestrator.json"))["permissions"]["ask"]
+    assert "Bash(*--without-controls*)" in asked
+    assert "`--without-controls`" in flat(read(SKILL / "references" / "contracts.md"))
+
+
+def test_the_orchestrators_settings_ask_for_the_controls_again_and_the_floor_and_the_contracts_say_a_flag_is_written_whole():
+    import json
+    asked = json.loads(read(SKILL / "references" / "settings-orchestrator.json"))["permissions"]["ask"]
+    assert "Bash(*sai-loop controls*--again*)" in asked and "Bash(*--controls-floor*)" in asked
+    contracts = flat(read(SKILL / "references" / "contracts.md"))
+    assert "`--controls-floor` of `init`, `--again` of `compare`, `controls` and `final`" in contracts
+    assert "every parser here refuses an abbreviation of a long option (exit 2, `unrecognized arguments`)" in contracts
+
+
+def test_the_documents_say_a_keep_made_without_the_controls_is_marked_in_the_decision_status_and_final_report():
+    step = flat(part(TEXT, "### Controls"))
+    assert "a keep made so says it, with the reason and the role, in the decision, in `status` and in the final report" in step
+    contracts = flat(read(SKILL / "references" / "contracts.md"))
+    assert contracts.count("`controls_waived`") >= 3                      # the decision, its ledger entry and the final report
+    assert "carries both into its decision, the `status` line and the final report" in flat(read(SKILL / "references" / "keep-rule.md"))
 
 
 def test_the_review_is_the_one_product_of_production_traces_the_experimenter_reads():

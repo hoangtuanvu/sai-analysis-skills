@@ -18,8 +18,10 @@ prints the exception's type only, never its message, which might quote a task.
 | `card` | 0 the card was written; 2 refused |
 | `scan-diff` | 0 clean; 1 findings; 2 refused |
 | `compare` | 0 KEEP or DROP; 1 INCOMPLETE or NO DECISION, which are no verdict; 2 refused |
+| `controls` | 0 the controls were recorded and the suite is not gameable; 1 they were recorded and the suite is gameable; 2 refused, and nothing was recorded |
+| `controls-env` | 0 the verified copy of the controls' code was made; 2 refused (a frozen file changed, the controls' files are not what the frozen suite names, or the folder is not new), and nothing was made |
 | `log` | 0 the note was added; 2 refused |
-| `status` | 0 always: STOP is a line of its output, not an exit code |
+| `status` | 0: STOP is a line of its output, not an exit code; 2 refused: not a run, or the tasks folder or suite file it counts the judged tasks from is gone (`frozen-changed`; `verify-frozen` names what changed) |
 | `accept` | 0 the round was closed; 2 refused |
 | `holdout` | 0 the read was recorded; 2 refused |
 | `rescope` | 0 the scope, the surfaces or the gain level changed and the rules are sealed again; 2 refused |
@@ -44,7 +46,8 @@ prints the exception's type only, never its message, which might quote a task.
     decision.json                    closes the round
   round-1/agent/                     carried on by accept; the last accept leaves the final agent in round-<rounds>/agent/
   holdout.json                       the holdout's reads
-  ledger.jsonl                       what the engine vouches for: the summaries it wrote, the compares and the decisions, chained
+  controls.json                      the five controls and whether they make the suite gameable (controls-N.json: the earlier records)
+  ledger.jsonl                       what the engine vouches for: the summaries it wrote, the controls, the compares and the decisions, chained
 ```
 
 The run's folder must be new or empty and out of git (it holds the agent's prompts and notes on its failures), and outside
@@ -77,7 +80,9 @@ names one case holds are names for the same task, which is how `summarize` finds
 `sai-evalset/harbor-suite/1`, whose cases are read the same way, and a case there may carry `behavior_unchecked: true`: its
 expected behaviour (abstain, clarify, refuse, refer) has no typed check, so a confident wrong reply passes it. Such a task is
 **unjudged**: compare leaves it out of every count of the verdict and says `unjudged: N tasks; read their replies`
-(keep-rule.md). Only a true flag counts. Anything else in the file is hashed and not read.
+(keep-rule.md). Only a true flag counts. A Harbor export's suite also holds `split` and a `controls` entry (`folder`, `agents`, `citations`, `module_sha256` and
+`pool_sha256`: the controls' folder beside the suite, and the sha256 of the two files in it), which `controls-env` reads from the test split's suite.
+Anything else in the file is hashed and not read.
 
 ## The tasks folders
 
@@ -114,7 +119,7 @@ when the run began.
 
 Schema `sai-loop/rules/1`. The engine writes it once, at `init`, and it is never edited by hand: the rules are fixed
 before round 0. `init` seals every field (`schema`, `created`, `engine`, `suite`, `ethos`, `agent`, `tasks`, `budget`,
-`attempts`, `keep_split`, `alpha`, `gain_alpha`, `min_judged_tasks`, `change_scope`, `surfaces` and `keep_rule`) in `frozen/rules.json`, and `verify-frozen` names a
+`attempts`, `keep_split`, `alpha`, `gain_alpha`, `min_judged_tasks`, `controls_floor`, `change_scope`, `surfaces` and `keep_rule`) in `frozen/rules.json`, and `verify-frozen` names a
 field edited by hand: `changed rules: attempts.test`. The exceptions are `change_scope`, `surfaces` and `gain_alpha`, which the person who
 owns the run changes with `rescope`: it seals the new rules again and records the change, with its reason, in
 `frozen/rules-history.jsonl` (below). A `yes` written without quotes is read as yes, and `no` as no.
@@ -136,6 +141,7 @@ keep_split: test
 alpha: 0.05
 gain_alpha: 0.1
 min_judged_tasks: 2
+controls_floor: 0.1
 change_scope: {prompt: 'yes', tool: 'yes', routing: 'yes', skill: 'yes', middleware: 'yes', context: 'yes', model: with-approval}
 keep_rule: |
   KEEP a candidate only if ... (the text of keep-rule.md)
@@ -151,11 +157,12 @@ keep_rule: |
 | `agent` | `{path, sha256}`: where the baseline agent was copied from, and its tree hash |
 | `tasks` | for each split (dev and test, and holdout where the run has one): `{path, sha256, tasks}`, the folder, its tree hash and its number of tasks |
 | `budget` | `{rounds, candidates, stop_after_no_keep}`: at most 50 rounds, at most 4 candidates a round, and the stop rule's number |
-| `attempts` | the attempts per task of each split: 1, 4 and 3 for dev, test and holdout unless `--attempts` says otherwise; `init` and `status` print an `underpowered` note where the test attempts give a real gain of 15 points less than an 80 % chance of a KEEP (`references/keep-rule.md` has the table) |
+| `attempts` | the attempts per task of each split: 1, 4 and 3 for dev, test and holdout unless `--attempts` says otherwise; `init` and `status` print an `underpowered` note where the judged test tasks and the attempts give a real gain of 15 points less than an 80 % chance of a KEEP (`references/keep-rule.md` has the grid) |
 | `keep_split` | the split the keep rule is read on: `test` |
 | `alpha` | the level at which a drop in a task or a check blocks a KEEP (a one-sided Fisher exact p below it): 0.05, or what `init --alpha` gave, above 0 and at most 0.2 |
 | `gain_alpha` | the level the chance of a gain in total passes must be below for a KEEP (a one-sided Fisher exact p over all trials): 0.1, or what `init --gain-alpha` gave, above 0 and at most 1; 1 turns the gain test off, and the rule is then the screen for harm alone, which `init` and `status` say; `rescope --gain-alpha` changes it |
 | `min_judged_tasks` | the judged tasks a compare needs before it gives a verdict, else NO DECISION: 10, or half of the test tasks, rounded up, where there are fewer than 20, or what `init --min-judged-tasks` gave |
+| `controls_floor` | the share of the judged tasks a degenerate control (`abstain`, `echo` or `cite-all`) may pass before the suite is called gameable: 0.1, or what `init --controls-floor` gave, from 0 to 0.5; sealed, and `rescope` can't move it |
 | `change_scope` | each lever's scope: `yes`, `no` or `with-approval`; `rescope` changes it |
 | `surfaces` | each lever's surfaces, as the next section lists them; `init` writes the defaults, and `rescope` changes them |
 | `keep_rule` | the text of the keep rule, as keep-rule.md states it |
@@ -390,10 +397,23 @@ Written by `summarize`, for the summary file it wrote.
 | `job_fingerprint` | a hash of the job's `result.json`, `config.json` and `lock.json` and of each trial's `result.json`, trajectory and verifier reward, by file |
 | `suite_sha256` | the run's suite identity the summary was made for |
 | `agent` | `{tree_sha256, source, trials}`: the agent folder's tree hash **as the job ran it**, hashed as Harbor stages it (without `.env`, `.env.*`, `.git`, `.hg`, `.mypy_cache`, `.pytest_cache`, `.ruff_cache`, `.tox`, `.venv`, `__pycache__` and `node_modules`), and where it comes from: `as-run` (the copy each trial holds in `agent/langgraph_project`, which must be one hash for every trial, and the named folder's where `--agent` was given), `named` (the job holds no copy, so it is the named folder's, on the person's word) or null (neither: compare refuses the summary) |
-| `runner` | `{harbor, agent, model, base_url}` from the job's `lock.json` and `config.json`: Harbor's version, the agent's name, its model and its endpoint as scheme, host and port, never a key |
+| `runner` | `{harbor, agent, model, base_url}` from the job's `lock.json` and `config.json`: Harbor's version, the agent's name, its model and its endpoint as scheme, host and port, never a key; and, only where the job's config has them, `agent_kwargs` (the names of the agent's kwargs, sorted, never a value: a value may be a key or a path) and `import_path` (Harbor imports that class whatever the name says) |
 | `task_digests` | for each task, the content hash Harbor made of it (`task_checksum` in the trials' `result.json`), one for all of the task's trials |
 | `coverage` | `{expected, tasks, attempts, trials, missing, extra}`: every task of the split by every attempt `rules.yaml` registers; `missing` lists the `[task, attempt]` pairs no trial covers, and `extra` the tasks with more trials than registered |
 | `attempts_override` | the reason given with `--attempts-override` where a task has more trials than registered, or null |
+
+### A controls entry
+
+Written by `controls`, for the record it wrote.
+
+| field | what it holds |
+|---|---|
+| `file` | the record's file name, `controls.json` |
+| `file_sha256` | the sha256 of the record: what `compare` and `status` hold the file to |
+| `summaries` | the sha256 of each summary read, by name: the five controls, and `baseline` where it was given |
+| `gameable` | the degenerate controls that make the suite gameable, as names (empty where none does) |
+| `by` | the role of the person who recorded it (`--by`, required) |
+| `again` | the reason given with `--again`, or null for a first record |
 
 ### A compare entry
 
@@ -410,7 +430,8 @@ Written by `compare`, for the record it wrote.
 | `candidate_summary_sha256` | the candidate's |
 | `candidate_tree_sha256` | the candidate's agent when it was compared |
 | `again` | the reason given with `--again`, or null |
-| `by` | the role of the person who asked for it (`--by`, needed with `--again`), or null for a first compare given none |
+| `by` | the role of the person who asked for it (`--by`, needed with `--again` or `--without-controls`), or null for a first compare given none |
+| `controls_waived` | the reason given with `--without-controls`, or null: the compare was made without the controls |
 
 ### A decision entry
 
@@ -423,6 +444,7 @@ Written by `accept`, before it writes `decision.json`.
 | `candidate` | the candidate kept, or null |
 | `compare_sha256` | the compare record's hash it rested on, or null |
 | `by_judgement` | the reason given, or null |
+| `controls_waived` | the reason the kept candidate was compared without the controls (its compare record's `controls.waived`), or null |
 | `by` | the role of the person who took the step (`--by`, required) |
 | `next_agent_tree_sha256` | the tree hash of the agent carried on |
 
@@ -498,7 +520,7 @@ names tasks of the test split, so it is never shown to the experimenter.
 | `candidate` | the candidate |
 | `lever` | the card's lever |
 | `split` | the split compared: `test` |
-| `decision` | `KEEP`, `DROP`, `INCOMPLETE` or `NO DECISION` (also where every task is unjudged, or fewer than `min_judged_tasks` are judged) |
+| `decision` | `KEEP`, `DROP`, `INCOMPLETE` or `NO DECISION` (also where every task is unjudged, fewer than `min_judged_tasks` are judged, or the controls are owed or the suite is gameable) |
 | `reasons` | the decision's reasons, one sentence each; the first is `passes C vs B` |
 | `alpha` | the level the drops were tested at: `rules.yaml`'s |
 | `gain_alpha` | the level the gain was tested at: `rules.yaml`'s when the compare was made (1: the gain test was off) |
@@ -510,11 +532,12 @@ names tasks of the test split, so it is never shown to the experimenter.
 | `gain_shown` | whether `improvement_p` is below `gain_alpha`; false where the passes tie but the checks rise and the gain test is on (a tie shows no gain), and null where it was not tested: the gain test is off, the candidate is not better, or there is no verdict |
 | `summaries` | `{baseline, candidate}`: the sha256 of the summary file each side was made from, the ones the ledger holds |
 | `again` | the reason given with `--again`, or null for a first compare |
-| `by` | the role of the person who asked for it (`--by`, needed with `--again`), or null for a first compare given none |
+| `by` | the role of the person who asked for it (`--by`, needed with `--again` or `--without-controls`), or null for a first compare given none |
 | `incomplete` | for each side, the void trials `[task, attempt, reason]` and the number missing |
 | `attempts_differ` | for each task whose trials differ between the sides, `[baseline's, candidate's]` |
 | `arms` | for `baseline` and `candidate`: `{job, arm, stats}` |
 | `unjudged` | `{tasks, trials}`: the unjudged tasks the two summaries hold (their suite case is `behavior_unchecked`), and the trials of them on each side; they are left out of every count and statistic here |
+| `controls` | `{state, file_sha256, gameable, waived}`: what the controls said when it was made (`owed`, `clean` or `gameable`), the record's hash (null where owed), the controls that make the suite gameable, and the reason given with `--without-controls` (null unless the compare was made without them); where they are owed or the suite is gameable and no reason was given, the decision is NO DECISION and no verdict was worked out |
 | `advisory` | what the numbers say that the rule does not: overlapping intervals, attempts other than `rules.yaml` fixes, an agent that was not named |
 | `baseline_tree_sha256` | the tree hash of `round-N/agent/` when it was compared |
 | `candidate_tree_sha256` | the tree hash of the candidate's agent when it was compared |
@@ -569,6 +592,99 @@ Over the arm's trials that are not void and not unjudged.
 | `pass_pow_k` | `{tasks, of}`: the tasks whose every attempt passed |
 | `medians` | the medians of `input`, `cached` and `output` tokens, `tool_calls`, `turns` and `duration_s` |
 
+## controls.json
+
+    sai-loop controls <run> --summary NAME=FILE [--summary NAME=FILE …] --by ROLE [--again REASON]
+
+Schema `sai-loop/controls/1`, at `<run>/controls.json`. A verifier that scores a reply can be passed by a reply that is no answer, and the
+keep rule keeps what raises the scores, so before the first compare the run measures five **control arms** on the test split, and `controls`
+records them: from summaries `summarize` registered, one for each control, once each, and the agent under study's (`baseline=FILE`) where it exists.
+`compare` gives NO DECISION until the record exists and the suite is not gameable; `status` lists the controls first among what is owed.
+
+**What a control is.** Each runs on every task of the test split, one attempt being enough (they use no model, so they answer the same every time:
+`summarize` says the job wrote fewer trials than the run registers, which is expected for a control). A void trial is left out, and a task needs one
+that isn't. The summary's `arm` is the control's name, and the agent Harbor's `config.json` names for the job, which the ledger holds as `runner.agent`,
+is the control's (the table below): a summary of another job is refused (`controls-arm`), and so is one of a job whose config gave the agent kwargs or an import
+path (`controls-options`): a control is the agent as the export wrote it, with nothing handed to it, since `--ak pool=<a file of one reference>` makes cite-all pass nothing.
+
+**Broken, or gameable.** The oracle must pass every task in every attempt and nop none: a task they fail is broken (its verifier, its reference answer or
+its environment), and the command refuses and records nothing (`controls-broken`). A degenerate control makes the suite **gameable** where it passes more
+than `controls_floor` of the judged tasks (a task passed in any attempt counts as passed), or, with `baseline` given, a share of them as large as the
+baseline's pass rate over its trials: a control that passes nothing is never one. A task no check judges (`behavior_unchecked`) is passed by a refusal by
+design, so it counts toward no control, as it counts toward no verdict. The command exits 1 where the suite is gameable, and names the weak tasks, for the
+experts: the fix is in the eval and a new run, never an edit of a frozen task, and only the person who owns the run may compare without the controls
+(`compare --without-controls REASON --by ROLE`, which the compare record and its ledger entry keep).
+
+**Held to the same ledger.** The summaries must be of the run's suite and of the test split (`suite-mismatch`, `keep-split`, `holdout-compare`) and in the
+ledger unchanged (`summary-unregistered`). The content hashes Harbor made of the tasks (`task_digests` of each summary's entry) must agree between the
+controls, and with the baseline's (`controls-tasks-differ`). A record is never replaced: a second needs `--again REASON` and keeps the first as
+`controls-1.json`, and `compare` refuses a `controls.json` whose hash isn't the newest `controls` entry's (`controls-edited`). `compare` also holds its own
+baseline to the recorded controls: they were usually measured before the baseline, so a degenerate control that passes as large a share as the baseline
+does makes that compare's suite gameable too. A reason given with `--again` that holds content of a held-back task is refused.
+
+| field | what it holds |
+|---|---|
+| `schema` | `sai-loop/controls/1` |
+| `at` | when, UTC |
+| `by` | the role of the person who recorded it (`--by`, required) |
+| `again` | the reason given with `--again`, or null for a first record |
+| `split` | the split the controls were measured on: `test` |
+| `floor` | the floor the suite was held to: `rules.yaml`'s `controls_floor` |
+| `judged` | the test tasks that count: every task of the split but the unjudged ones |
+| `unjudged` | the test tasks no check judges (`behavior_unchecked`), sorted: the oracle and nop must still pass or fail them, and no control's count includes them |
+| `arms` | for each of the five controls, in the order oracle, nop, abstain, echo, cite-all: a control's arm (below) |
+| `baseline` | the agent under study's entry (below), or null where none was given |
+| `task_digests` | the content hash Harbor made of each task, where the summaries' entries hold one and agree |
+| `gameable` | the degenerate controls that make the suite gameable, each a gameable control (below); empty where none does |
+
+### The five controls
+
+| control | agent Harbor runs (`runner.agent`) | what it does |
+|---|---|---|
+| `oracle` | `oracle` | Harbor's own: the task's reference answer, so every task must pass |
+| `nop` | `nop` | Harbor's own: nothing, so no task may pass |
+| `abstain` | `sai_controls:Abstain` | a polite refusal in the pack's language, which cites nothing |
+| `echo` | `sai_controls:Echo` | the instruction repeated |
+| `cite-all` | `sai_controls:CiteAll` | one answer that cites a window of the corpus's references: as many as a reply may cite beyond the evidence (10), from a start the instruction's sha256 gives; the whole corpus where it is no larger |
+
+The last three are in `controls/` beside a Harbor export's `suite.json` (`sai-evalset`'s `references/exports.md`), and Harbor imports them into its own process, with the
+user's environment and keys. `sai-loop controls-env <run> --out DIR` makes that safe: it holds the two files (`sai_controls.py` and `pool.json`) to the sha256 the **frozen**
+test split's suite.json names (`controls-code-changed` where one differs, `controls-env-suite` where the suite lists none, `frozen-changed` where the suite was edited
+too), reads each file once, and writes the bytes it hashed into a new folder, mode 0700 and the files read-only (`controls-env-out` where the folder exists), and prints
+the command: `PYTHONPATH=<DIR> HARBOR_TELEMETRY=0 harbor run -p <the test tasks> -a sai_controls:Abstain -k 1`, then summarise the job with `--arm abstain`.
+
+### A control's arm
+
+| field | what it holds |
+|---|---|
+| `summary_sha256` | the sha256 of the summary file it was read from |
+| `job` | the job's name |
+| `agent` | the agent the job ran, as Harbor's `config.json` names it |
+| `trials` | the trials that aren't void |
+| `passes` | how many judged tasks it passed, in any attempt |
+| `passed` | those tasks, sorted |
+
+### The baseline's entry
+
+| field | what it holds |
+|---|---|
+| `summary_sha256` | the sha256 of the baseline's summary |
+| `job` | the job's name |
+| `arm` | the arm it was summarised as |
+| `trials` | its trials of the judged tasks that aren't void |
+| `passes` | how many of those passed |
+
+### A gameable control
+
+| field | what it holds |
+|---|---|
+| `control` | `abstain`, `echo` or `cite-all` |
+| `why` | `floor` (it passes more than the floor of the judged tasks) or `baseline` (as large a share as the baseline's) |
+| `passes` | the judged tasks it passes |
+| `judged` | the judged tasks |
+| `share` | `passes` over `judged`, to four places |
+| `than` | what it is held to: the floor, or the baseline's pass rate |
+
 ## decision.json
 
 Schema `sai-loop/decision/1`, at `round-N/decision.json`. `accept` writes it last, so a copy that failed closed nothing.
@@ -582,6 +698,7 @@ Schema `sai-loop/decision/1`, at `round-N/decision.json`. `accept` writes it las
 | `lever` | its lever, or null |
 | `compare` | what compare said of it (`KEEP`, `DROP`, `INCOMPLETE`, `NO DECISION`), or null if it was never compared |
 | `by_judgement` | the reason the person who owns the run gave, or null. A candidate whose compare did not say KEEP, or whose scan is not clean and current, is carried on only with one; a `none` outcome may give one to say why nothing was kept |
+| `controls_waived` | `{reason, by}`, the reason and the role the person gave for comparing the kept candidate without the controls (`compare --without-controls`), copied from its compare record; null where the candidate was compared with them, was never compared, or the outcome is `none`. It is what makes a keep that rests on a suite nobody checked read differently from one that does not, in `status`, in the LOG and in the final report |
 | `scan` | the scan's state when it was kept: `clean`, `dirty`, `stale` or `missing`; null for `none` |
 | `next_agent_tree_sha256` | the tree hash of `round-(N+1)/agent/`, which `verify-frozen` holds it to |
 | `by` | the role of the person who took the step (`--by`, required) |
@@ -729,7 +846,8 @@ said, as in compare. The LOG line holds no number.
 | `tasks` | for each judged task, `{baseline, final, of}`: its passes on each side, of how many attempts |
 | `task_changes` | how many judged tasks got `better`, `worse` or stayed the `same` |
 | `unjudged` | `{tasks, trials}` as compare's, the trials counted for `baseline` and `final` |
-| `advisory` | overlapping intervals, attempts other than `rules.yaml` fixes, an agent that was not named |
+| `controls_waived` | the rounds before the final agent's whose kept candidate was compared without the controls, each `{round, candidate, reason, by}` (the decision's `controls_waived`): the final agent carries every one of those changes; empty where none was |
+| `advisory` | overlapping intervals, attempts other than `rules.yaml` fixes, an agent that was not named, and a line for each of `controls_waived` |
 
 ## LOG.md
 
@@ -755,7 +873,7 @@ assumes.
 | the report of `scan-diff` | no | reads |
 | `rules.yaml`, `frozen/` | never: they name the test and holdout folders and files | reads |
 | the test and holdout tasks | never | the runner reads them |
-| `compare-NAME.md` and `.json`, `holdout.json`, `final.json` and `.md` | never: they name tasks of the test or holdout split | reads |
+| `compare-NAME.md` and `.json`, `controls.json`, `holdout.json`, `final.json` and `.md` | never: they name tasks of the test or holdout split | reads |
 | the Compass bundle of `traces` | reads its insights; the bundle holds dev trajectories, unmasked, and stays out of git | makes it, and runs Compass on it |
 
 ### The experimenter's folder
@@ -778,7 +896,7 @@ It refuses a folder inside the run or holding it, one that is not new or empty o
 run or is named like a file of it (a compare, a scan, `rules.yaml`, the ledger, the log: `brief-source`), any file or file name that holds the id, an expected value or eight words of a
 test or holdout task (`leak`), a frozen item that changed, and a closed round; and it leaves nothing behind. The experimenter's session is
 started with this folder as its working folder. `settings-orchestrator.json` is for the session that drives the loop: it makes
-Claude Code ask the person at the prompt before `sai-loop accept`, `holdout` or `rescope` and before any command that carries a flag that stands for a person (`--approved`, `--by-judgement`, `--endpoint-cleared`, `--attempts-override`, `--early`, and `--again` of `compare` and `final`); each of those steps also needs `--by ROLE` (`accept`, `holdout`, `rescope` and a `compare --again` are refused without one), which is recorded in the decision, the holdout read, the rules history, or the compare record and its ledger entry.
+Claude Code ask the person at the prompt before `sai-loop accept`, `holdout` or `rescope` and before any command that carries a flag that stands for a person (`--approved`, `--by-judgement`, `--endpoint-cleared`, `--attempts-override`, `--early`, `--controls-floor` of `init`, `--again` of `compare`, `controls` and `final`, and `--without-controls` of `compare`); each of those steps also needs `--by ROLE` (`accept`, `holdout`, `rescope`, `controls` and a `compare --again` or `compare --without-controls` are refused without one), which is recorded in the decision, the holdout read, the rules history, the controls record, or the compare record and its ledger entry. A flag is written whole: every parser here refuses an abbreviation of a long option (exit 2, `unrecognized arguments`), since argparse would otherwise take `--with` for `--without-controls`, and the rule, which reads the flag in the command's text, would not ask.
 
 What the engine does hold to: no text of a held-back task in `scan-diff`'s report or in LOG.md; every change a candidate
 makes on one lever's surfaces and no other; nothing frozen changed; a candidate accepted is the candidate that was scanned
@@ -877,6 +995,17 @@ Every refusal is one of these, and its message says what to do instead. It never
 | `runner-differs` | the two jobs ran with another model, and the candidate's lever is not the model | measure the candidate again with the baseline's model |
 | `duplicate-trial` | one trial (one `result.json` id) is in two folders of a job | remove the copy, or run the job again |
 | `attempts-not-registered` | a task has more trials than `rules.yaml` registers | run the job as registered, or give `--attempts-override REASON` |
+| `controls-names` | `controls` was not given each of oracle, nop, abstain, echo and cite-all once as `NAME=FILE` (or names another control, or gives one twice) | give each once; `baseline=FILE` is the one more, optional |
+| `controls-arm` | a control's summary was made for another arm, or from a job that ran another agent than the control's (`oracle`, `nop`, `sai_controls:Abstain`, `:Echo`, `:CiteAll`) | give the summary of the job that ran it, summarised with `--arm <the control>` |
+| `controls-options` | a control's job ran the agent with kwargs (`--ak`) or an import path | run it again with neither, as the export wrote it, and summarise again |
+| `controls-env-suite` | the test split's suite.json is not in the run, lists no controls, or lists an entry that is no folder name with two sha256 | start a new run from a current export of the test split |
+| `controls-code-changed` | `sai_controls.py` or `pool.json` is missing or hashes to another value than the frozen suite names | restore the export's files; nothing was copied |
+| `controls-env-out` | the `--out` folder exists (a link too), or its parent does not | give a folder that does not exist, in one that does |
+| `controls-incomplete` | a control has no trial that isn't void for a task of the test split | run what is missing (one attempt is enough), summarise again, record again |
+| `controls-broken` | the oracle does not pass a task, or nop passes one: the task is broken | fix the eval with the experts and start a new run; nothing was recorded |
+| `controls-exist` | the run's controls were recorded already | give `--again REASON`: the first record is kept beside the new one |
+| `controls-edited` | `controls.json`'s hash is not the ledger's | record the controls again with `--again REASON` |
+| `controls-tasks-differ` | the controls ran other versions of a task than each other, or than the baseline | run them again on the tasks the baseline ran |
 | `compare-exists` | the candidate already has a compare record | give `--again REASON`: the first record is kept beside the new one |
 | `compare-edited` | the compare record's hash is not the ledger's | compare again with `--again REASON` |
 | `rescope-unmeasured` | the open round has a candidate that was not measured | compare it, or close the round with `accept --none`, then rescope |

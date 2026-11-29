@@ -66,7 +66,7 @@ class HarborJob:
     trials: tuple[HarborTrial, ...]                 # the trials with a result that can be read
     unfinished: int                                 # trial folders with no result.json
     unreadable: int                                 # trial folders whose result.json can't be read
-    runner: dict | None = None                      # {harbor, agent, model, base_url}: what config.json and lock.json say
+    runner: dict | None = None                      # {harbor, agent, model, base_url, agent_kwargs?, import_path?}: what config.json and lock.json say
 
 
 def _json(path: Path) -> object:
@@ -136,8 +136,24 @@ def _endpoint(value: object) -> str | None:
     return f"{found['scheme'].lower()}://{found['host'].lower()}{port}"[:200]
 
 
+MAX_OPTIONS = 20
+
+
+def _option_names(kwargs: object) -> list[str]:
+    """The names of an agent's kwargs, sorted, and never a value: a value may be a key, a path or a sentence. Kwargs that are no
+    object, and a name that is no plain line, read as `?`, so that an option is never lost from the record."""
+    if not kwargs:
+        return []
+    if not isinstance(kwargs, dict):
+        return ["?"]
+    return sorted({(_line(name) if isinstance(name, str) else None) or "?" for name in kwargs})[:MAX_OPTIONS]
+
+
 def _runner(folder: Path) -> dict:
-    """What the job's config.json and lock.json say of how it ran: Harbor's version, the agent's name, its model and endpoint."""
+    """What the job's config.json and lock.json say of how it ran: Harbor's version, the agent's name, its model and endpoint, and,
+    where it has them, the names of the agent's kwargs (never their values) and its import path. Harbor imports the class of
+    `import_path` when one is set, whatever the name says, and an option such as `pool` changes what a control replies: neither
+    reads back as the plain agent the name says, so both are kept."""
     try:
         config = _json(folder / "config.json")
     except (OSError, ValueError):
@@ -149,8 +165,13 @@ def _runner(folder: Path) -> dict:
     agents = config.get("agents") if isinstance(config, dict) else None
     agent = agents[0] if isinstance(agents, list) and agents and isinstance(agents[0], dict) else {}
     harbor = lock.get("harbor") if isinstance(lock, dict) and isinstance(lock.get("harbor"), dict) else {}
-    return {"harbor": _line(harbor.get("version")), "agent": _line(agent.get("name")), "model": _line(agent.get("model_name")),
-            "base_url": _endpoint(agent.get("base_url"))}
+    runner = {"harbor": _line(harbor.get("version")), "agent": _line(agent.get("name")), "model": _line(agent.get("model_name")),
+              "base_url": _endpoint(agent.get("base_url"))}
+    if names := _option_names(agent.get("kwargs")):
+        runner["agent_kwargs"] = names
+    if agent.get("import_path"):
+        runner["import_path"] = _line(agent["import_path"]) or "?"
+    return runner
 
 
 def job_fingerprint(job: HarborJob) -> str:

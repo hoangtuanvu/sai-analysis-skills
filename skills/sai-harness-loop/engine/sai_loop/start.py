@@ -20,6 +20,7 @@ from .refusals import Refusal, readable
 from .rules import (
     DEFAULT_ALPHA,
     DEFAULT_ATTEMPTS,
+    DEFAULT_CONTROLS_FLOOR,
     DEFAULT_GAIN_ALPHA,
     HISTORY_FILE,
     MAX_ALPHA,
@@ -32,6 +33,7 @@ from .rules import (
     Item,
     Rules,
     TasksItem,
+    check_controls_floor,
     check_gain_alpha,
     default_min_judged,
     dump_rules,
@@ -191,7 +193,8 @@ def _check_agent(agent: Path) -> None:
 def init_run(run: Path, *, suite: Path | Sequence[Path], tasks: Mapping[str, Path], agent: Path, ethos: Path | None = None,
              rounds: int = 6, candidates: int = 2, stop_after_no_keep: int = 2,
              attempts: Mapping[str, int] | None = None, alpha: float = DEFAULT_ALPHA,
-             min_judged_tasks: int | None = None, gain_alpha: float = DEFAULT_GAIN_ALPHA) -> Rules:
+             min_judged_tasks: int | None = None, gain_alpha: float = DEFAULT_GAIN_ALPHA,
+             controls_floor: float = DEFAULT_CONTROLS_FLOOR) -> Rules:
     """Make the run's folder; the Rules it wrote. `suite` is the suite.json of each export: one file, or one for each split."""
     run = Path(os.path.abspath(run))
     suites = [Path(os.path.abspath(item)) for item in ([suite] if isinstance(suite, (str, os.PathLike)) else suite)]
@@ -208,6 +211,7 @@ def init_run(run: Path, *, suite: Path | Sequence[Path], tasks: Mapping[str, Pat
     ids = _check_tasks(splits)
     min_judged = _check_keep(alpha, min_judged_tasks, len(ids["test"]))
     gain = check_gain_alpha(gain_alpha)
+    floor = check_controls_floor(controls_floor)
     for what, folder in (("the agent folder", agent), *((f"the {split} tasks", path) for split, path in splits.items())):
         if _within(Path(os.path.realpath(run)), Path(os.path.realpath(folder))):
             raise Refusal("run-inside", path=run, what=what)
@@ -237,7 +241,7 @@ def init_run(run: Path, *, suite: Path | Sequence[Path], tasks: Mapping[str, Pat
             ethos=Item(str(ethos), file_sha256(ethos)) if ethos is not None else None,
             agent=Item(str(agent), sha256_text(agent_record)), tasks=task_items,
             rounds=rounds, candidates=candidates, stop_after_no_keep=stop_after_no_keep, attempts=attempts_by_split,
-            alpha=float(alpha), gain_alpha=gain, min_judged_tasks=min_judged)
+            alpha=float(alpha), gain_alpha=gain, min_judged_tasks=min_judged, controls_floor=floor)
         seal = seal_text(rules)
         atomic_write(run / "frozen" / SEAL_FILE, seal)
         atomic_write(run / "frozen" / HISTORY_FILE, json.dumps(

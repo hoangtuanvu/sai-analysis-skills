@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 
 from sai_loop.compare import KEEP, compare_summaries
-from sai_loop.rules import DEFAULT_GAIN_ALPHA
+from sai_loop.rules import DEFAULT_ALPHA, DEFAULT_GAIN_ALPHA
 from sai_loop.summary import Summary, Trial
 
 BASE_RATES = [0.80] * 12 + [0.50] * 9 + [0.15] * 9
@@ -44,6 +44,23 @@ def keep_rates(delta: float, attempts: int, runs: int, seed: int = SEED) -> dict
         kept["default"] += compare_summaries(baseline, changed, min_judged=10).decision == KEEP
         kept["screen"] += compare_summaries(baseline, changed, min_judged=10, gain_alpha=1.0).decision == KEEP
     return {name: count / runs for name, count in kept.items()}
+
+
+def reference_rate(tasks: int, attempts: int, runs: int, *, delta: float = GAIN_TRUE, alpha: float = DEFAULT_ALPHA,
+                   gain_alpha: float = DEFAULT_GAIN_ALPHA, seed: int = SEED) -> float:
+    """The share of `runs` simulated comparisons the rule keeps for `tasks` judged tasks (the table's mix of pass rates, in
+    proportion), as sai-loop compare would work each out: compare_summaries over the simulated summaries. The reference that
+    sai_loop.power.simulate, which works the same decision out from the counts, is held to on the same draws."""
+    from sai_loop.power import base_rates
+    rng = random.Random(seed)
+    base = base_rates(tasks)
+    candidate = [round(rate + delta, 10) for rate in base]
+    minimum = max(1, min(10, -(-tasks // 2)))                        # the default of init: 10, or half of the tasks where fewer than 20
+    kept = 0
+    for _ in range(runs):
+        baseline, changed = simulate(rng, base, attempts, "base"), simulate(rng, candidate, attempts, "cand")
+        kept += compare_summaries(baseline, changed, min_judged=minimum, alpha=alpha, gain_alpha=gain_alpha).decision == KEEP
+    return kept / runs
 
 
 def keep_rate(delta: float, attempts: int, runs: int, seed: int = SEED, *, gain_alpha: float = DEFAULT_GAIN_ALPHA) -> float:

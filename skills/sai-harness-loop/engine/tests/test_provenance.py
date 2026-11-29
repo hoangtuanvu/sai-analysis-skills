@@ -340,6 +340,51 @@ def test_a_base_url_is_recorded_as_a_host_and_never_with_its_key(loop, run, tmp_
     assert entry["runner"]["base_url"] == "https://models.example:9443" and "secret" not in (run / "ledger.jsonl").read_text(encoding="utf-8")
 
 
+def runner_of(loop, run, tmp_path, **job):
+    """The runner the ledger holds for a baseline job summarised with the config.json that `job` describes."""
+    job_folder = job_from_summary(tmp_path / "j", SUMMARIES["baseline"], **job)
+    assert summarize(loop, run, job_folder, tmp_path / "s.json", agent=run / "round-0" / "agent").code == 0
+    (entry,) = entries(run, "summary")
+    return entry["runner"]
+
+
+def test_the_agents_options_are_recorded_by_name_and_never_by_value(loop, run, tmp_path):
+    """An option can change what a control says (`--ak pool=` hands CiteAll another list of references), so the runner keeps the
+    names of the agent's kwargs: a value may be a key, a path or a sentence, and is never kept."""
+    runner = runner_of(loop, run, tmp_path, options={"kwargs": {"refusal": "sk-secret-words", "pool": "/private/one-ref.json"}})
+    assert runner["agent_kwargs"] == ["pool", "refusal"]
+    text = (run / "ledger.jsonl").read_text(encoding="utf-8")
+    assert "secret" not in text and "one-ref" not in text
+
+
+@pytest.mark.parametrize("options", [{}, {"kwargs": {}}, {"kwargs": None, "import_path": None}, {"kwargs": [], "import_path": ""}])
+def test_a_job_with_no_option_records_none(loop, run, tmp_path, options):
+    assert runner_of(loop, run, tmp_path, options=options) == {
+        "harbor": "0.27.0", "agent": "langgraph", "model": "synthetic-model", "base_url": "http://models.example:8000"}
+
+
+def test_an_import_path_is_recorded_beside_the_name(loop, run, tmp_path):
+    """Harbor imports the class of `import_path` when it is set, whatever the name says (its factory takes a built-in name first,
+    then the import path, and a name with a colon is an import path only where none is given), so the runner keeps both."""
+    runner = runner_of(loop, run, tmp_path, agent="sai_controls:CiteAll", options={"import_path": "other_module:Agent"})
+    assert runner["agent"] == "sai_controls:CiteAll" and runner["import_path"] == "other_module:Agent"
+
+
+@pytest.mark.parametrize("kwargs", [["pool"], "pool=x", 7, {"a\nb": 1}, {"x" * 300: 1}])
+def test_options_that_cannot_be_named_are_still_recorded_as_there(loop, run, tmp_path, kwargs):
+    """Presence is never lost: kwargs that are no object, or have a name that is no plain line, read as the name `?`."""
+    assert runner_of(loop, run, tmp_path, options={"kwargs": kwargs})["agent_kwargs"] == ["?"]
+
+
+def test_a_long_list_of_options_is_cut_to_its_first_twenty_names(loop, run, tmp_path):
+    names = runner_of(loop, run, tmp_path, options={"kwargs": {f"k{n:02d}": n for n in range(30)}})["agent_kwargs"]
+    assert names == [f"k{n:02d}" for n in range(20)]
+
+
+def test_an_import_path_that_is_no_plain_line_is_recorded_as_there(loop, run, tmp_path):
+    assert runner_of(loop, run, tmp_path, options={"import_path": "a\nb"})["import_path"] == "?"
+
+
 def test_an_attempts_override_is_said_in_the_compare(loop, run, tmp_path):
     candidate = edited_candidate(loop, run)
 
@@ -356,7 +401,9 @@ def test_an_attempts_override_is_said_in_the_compare(loop, run, tmp_path):
 
 # a compare record is never replaced
 
-def test_a_second_compare_needs_a_reason_and_keeps_the_first(loop, run, pair):
+def test_a_second_compare_needs_a_reason_and_keeps_the_first(loop, run, pair, tmp_path):
+    from tests.helpers import record_clean_controls
+    assert record_clean_controls(loop, run, tmp_path).code == 0         # recorded, so no compare is made without the controls
     done = compare(loop, run, pair[0], pair[1])
     assert done.code == 0
     first = (run / "round-0" / "compare-A.json").read_text(encoding="utf-8")
@@ -456,10 +503,12 @@ def test_the_ledger_entries_are_documented_field_by_field(loop, run, pair):
     assert loop("scan-diff", run, "--round=0", "--candidate=A").code == 0
     assert compare(loop, run, pair[0], pair[1]).code == 0
     assert loop("accept", run, "--round=0", "--candidate=A").code == 0
+    from tests.helpers import record_clean_controls
+    assert record_clean_controls(loop, run, run.parent / "controls-files").code == 0
     common = {"n", "at", "kind", "prev"}
-    by_kind = {kind: set(entries(run, kind)[0]) - common for kind in ("init", "summary", "compare", "decision")}
+    by_kind = {kind: set(entries(run, kind)[0]) - common for kind in ("init", "summary", "compare", "decision", "controls")}
     for kind, heading in (("init", "### An init entry"), ("summary", "### A summary entry"), ("compare", "### A compare entry"),
-                          ("decision", "### A decision entry")):
+                          ("decision", "### A decision entry"), ("controls", "### A controls entry")):
         assert documented(heading) == by_kind[kind], kind
 
 

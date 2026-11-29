@@ -113,6 +113,13 @@ duration, model calls and errors, and the agent picks typical turns, the slow on
 
 - The loop runs nothing: not your agent, not Harbor, not Compass. Harbor runs the agent on each task; NeMo Relay captures
   traces; Compass reads trajectories. The loop's engine writes only judgments, ledgers and reports.
+- **Controls:** a verifier can be passed by a reply that is no answer, so before the first compare the run records five control
+  arms on the test split (`sai-loop controls`): Harbor's oracle and nop, and three agents that use no model which
+  `export --format harbor` writes in `controls/` (a polite refusal, the question repeated, every reference of the corpus). Harbor imports
+  those three into its own process, so `sai-loop controls-env` first checks their code against the hashes of the run's frozen suite and
+  copies it to a folder of its own, which is the one that goes on `PYTHONPATH`.
+  `compare` gives no verdict while they are owed or one passes more than a tenth of the judged tasks, or as large a share
+  as the agent under study: such a task is weak, and is fixed with the experts in a new run.
 - **Data rules:** `sai-loop traces --endpoint-cleared` and `sai-trace compass-input --endpoint-cleared` build bundles only
   with your word that the endpoint is cleared. Never pass `--endpoint-cleared` for anyone else. Compass, your agent and
   its model endpoint see trace content, unmasked: use an endpoint your organisation has cleared for this data, such as a
@@ -205,7 +212,9 @@ and adding a skill.
   (observability) and pii_redaction plugin (safety).
 - NeMo Compass v0.2.2 (research preview): reads Langfuse v3/v4 exports and other loaders; no automatic redaction.
 - NeMo Eval Author (research preview), Harbor v0.27.0, Fabric v0.7.0 with Deep Agents adapter.
-- Real Harbor 0.27.0 on the example's tasks: oracle 18/18, nop 0/18. Compass 0.2.2 reads the masked bundles.
+- Real Harbor 0.27.0 on the example's 18 test tasks: oracle 18/18, nop 0/18, and the three degenerate controls (no model, one attempt):
+  Abstain 0, Echo 2 (a case whose question names the article it requires), CiteAll 2 (two cases that need one provision each, which its window
+  of ten of the 29 references holds). Compass 0.2.2 reads the masked bundles.
 
 **Tests:**
 - `sai-trace-review` engine suite passes; the engine works on synthetic traces. Verified with fresh agents on examples
@@ -213,10 +222,11 @@ and adding a skill.
 - `sai-eval-set` engine suite passes; the legal-agent example runs end to end to a passed gate. Verified with fresh
   agents on three scenarios: multi-turn sets to passed gates, label-themselves requests (refused, sheets issued), and
   users' questions "exactly as typed" (clean ones kept, rest rewritten and named).
-- `sai-harness-loop` engine suite (14 commands; 1197 passed, 98% coverage) and the deepagents-legal example's suite
+- `sai-harness-loop` engine suite (16 commands; 1421 passed, 97% coverage) and the deepagents-legal example's suite
   (679 passed, a Docker build, a real Harbor trial) pass. The keep rule's power is measured by a seeded simulation in
-  skills/sai-harness-loop/references/keep-rule.md (four attempts: a real +15 point gain kept 88% of the time, a null
-  change 5%). No live model run yet: the loop's commands are written out, and a live run needs a model endpoint and key.
+  skills/sai-harness-loop/references/keep-rule.md (30 judged test tasks at four attempts: a real +15 point gain kept 88% of
+  the time, a null change 5%; 10 tasks at four: 44%), which `init` and `status` run for the run's own judged tasks and
+  attempts. No live model run yet: the loop's commands are written out, and a live run needs a model endpoint and key.
 
 ## License
 

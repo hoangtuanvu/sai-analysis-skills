@@ -2,7 +2,8 @@
 
 It holds the hash of each suite file, of each split's tasks, of the ethos and of the baseline agent; the budget (rounds, candidates a
 round, the stop rule) and the attempts per task and split; the keep rule's alpha (the level a drop must reach to block), its
-gain_alpha (the level a gain must reach for a KEEP) and the least number of judged tasks; the change scope (which levers a
+gain_alpha (the level a gain must reach for a KEEP) and the least number of judged tasks; the controls' floor (the share of
+the judged tasks a degenerate control may pass before the suite is called gameable); the change scope (which levers a
 candidate may use) and the surfaces that belong to each lever; and the keep rule's text. The engine writes it once, at init, and
 seals all of it; the person who owns the run changes change_scope, surfaces and gain_alpha with `rescope`, which records why,
 and nothing else changes.
@@ -34,6 +35,8 @@ MAX_ALPHA = 0.2
 DEFAULT_GAIN_ALPHA = 0.10
 MAX_GAIN_ALPHA = 1.0                                     # 1 turns the gain test off: the rule is then the screen for harm alone
 MIN_JUDGED_CAP = 10                                      # the default minimum of judged tasks is 10, or half of the test tasks
+DEFAULT_CONTROLS_FLOOR = 0.10                            # a degenerate control may pass this share of the judged tasks, and no more
+MAX_CONTROLS_FLOOR = 0.5                                 # a floor above it would let a control pass half the tasks: not a guard
 DEFAULT_SCOPE = {"prompt": "yes", "tool": "yes", "routing": "yes", "skill": "yes", "middleware": "yes",
                  "context": "yes", "model": APPROVAL}
 DEFAULT_SURFACES: dict[str, list[str]] = {
@@ -48,7 +51,7 @@ DEFAULT_SURFACES: dict[str, list[str]] = {
 # What init seals in frozen/rules.json, and verify-frozen holds rules.yaml to: all of it. `rescope` is the one way to change
 # change_scope and surfaces, and it seals the new rules again and records the change in frozen/rules-history.jsonl.
 SEALED = ("schema", "created", "engine", "suite", "ethos", "agent", "tasks", "budget", "attempts", "keep_split", "alpha",
-          "gain_alpha", "min_judged_tasks", "change_scope", "surfaces", "keep_rule")
+          "gain_alpha", "min_judged_tasks", "controls_floor", "change_scope", "surfaces", "keep_rule")
 SEAL_FILE = "rules.json"
 HISTORY_FILE = "rules-history.jsonl"
 MAX_ROUNDS = 50
@@ -63,10 +66,14 @@ total passes against the agent under study's, over all trials, gives a p below g
 passes shows no gain, and gain_alpha 1 turns this test off). A drop that is not significant is
 listed, to be read before anything is accepted, and does not block. Otherwise DROP.
 A trial passes when its reward is 1. If either side has a void or a missing trial the result is
-INCOMPLETE, and if the attempts per task differ between the two sides, or fewer than
-min_judged_tasks tasks are judged, there is NO DECISION: neither is a verdict. The splits, the
-attempts, alpha, min_judged_tasks, this rule and the stop rule never change during a run, and
-gain_alpha changes only through rescope, which records the old level, the new one and why.
+INCOMPLETE, and if the attempts per task differ between the two sides, fewer than
+min_judged_tasks tasks are judged, or the run's controls are not recorded or say the suite is
+gameable (a degenerate control passes more than controls_floor of the judged tasks, or as large a
+share of them as the agent under study), there is NO DECISION: none of these is a verdict. The
+person who owns the run may compare without the controls, with --without-controls and a reason,
+which the record keeps. The splits, the attempts, alpha, min_judged_tasks, controls_floor, this
+rule and the stop rule never change during a run, and gain_alpha changes only through rescope,
+which records the old level, the new one and why.
 """
 
 
@@ -98,6 +105,7 @@ class Rules:
     alpha: float = DEFAULT_ALPHA
     min_judged_tasks: int = 1
     gain_alpha: float = DEFAULT_GAIN_ALPHA
+    controls_floor: float = DEFAULT_CONTROLS_FLOOR
     change_scope: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_SCOPE))
     surfaces: dict[str, list[str]] = field(default_factory=lambda: {k: list(v) for k, v in DEFAULT_SURFACES.items()})
     keep_rule: str = KEEP_RULE_TEXT
@@ -124,7 +132,7 @@ class Rules:
                        "stop_after_no_keep": self.stop_after_no_keep},
             "attempts": dict(self.attempts),
             "keep_split": self.keep_split, "alpha": self.alpha, "gain_alpha": self.gain_alpha,
-            "min_judged_tasks": self.min_judged_tasks,
+            "min_judged_tasks": self.min_judged_tasks, "controls_floor": self.controls_floor,
             "change_scope": dict(self.change_scope),
             "surfaces": {lever: list(patterns) for lever, patterns in self.surfaces.items()},
             "keep_rule": self.keep_rule,
@@ -191,6 +199,22 @@ def _alpha(folder: Path, value: object) -> float:
 def _gain_alpha(folder: Path, value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= MAX_GAIN_ALPHA:
         raise _unreadable(folder, f"gain_alpha is not a number above 0 and at most {MAX_GAIN_ALPHA:g}")
+    return float(value)
+
+
+def _controls_floor(folder: Path, value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= MAX_CONTROLS_FLOOR:
+        raise _unreadable(folder, f"controls_floor is not a number from 0 to {MAX_CONTROLS_FLOOR:g}")
+    return float(value)
+
+
+def check_controls_floor(value: object, name: str = "--controls-floor") -> float:
+    """The floor of the controls as a person gives it (init): from 0 to MAX_CONTROLS_FLOOR."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= MAX_CONTROLS_FLOOR:
+        raise Refusal("bad-input", name=name,
+                      problem=f"is {value}: give a number from 0 to {MAX_CONTROLS_FLOOR:g}, the share of the judged tasks a degenerate "
+                              f"control may pass before the suite is called gameable ({DEFAULT_CONTROLS_FLOOR:g} by default; more than "
+                              "half would not be a guard)")
     return float(value)
 
 
@@ -265,6 +289,7 @@ def load_rules(folder: Path) -> Rules:
         keep_split=_text(folder, data.get("keep_split", KEEP_SPLIT), "keep_split"),
         alpha=_alpha(folder, data.get("alpha")), gain_alpha=_gain_alpha(folder, data.get("gain_alpha")),
         min_judged_tasks=_int(folder, data.get("min_judged_tasks"), "min_judged_tasks"),
+        controls_floor=_controls_floor(folder, data.get("controls_floor")),
         change_scope=scope, surfaces=surfaces, keep_rule=_text(folder, data.get("keep_rule"), "keep_rule"))
 
 

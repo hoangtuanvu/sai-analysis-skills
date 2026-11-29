@@ -307,6 +307,8 @@ def test_attempts_other_than_the_run_fixes_are_said_but_do_not_change_the_rule(l
 
 
 def test_the_decision_is_logged_without_a_task(loop, run, tmp_path, carded):
+    from tests.helpers import record_clean_controls
+    assert record_clean_controls(loop, run, tmp_path).code == 0         # recorded, so the compare is made as a first one is
     compare(loop, run, carded, put(tmp_path, "r2", summary("A", FEWER)))
     log = (run / "LOG.md").read_text(encoding="utf-8")
     assert f"- {NOW} [round 0] compare A: DROP\n" in log

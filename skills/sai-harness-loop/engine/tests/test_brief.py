@@ -22,7 +22,7 @@ from sai_loop.workspace import Run
 from tests.helpers import candidate_agent, drive, make_card, read_json, read_yaml, sha256_of, summary_files, write
 
 FORBIDDEN_NAMES = ("rules.yaml", "frozen", "compare-", "scan.json", "decision.json", "holdout.json", "ledger.jsonl", "final.",
-                   "card.yaml", "round-1", "candidates")
+                   "card.yaml", "round-1", "candidates", "controls")
 
 
 def brief(loop, run, out, *extra, number=0):
@@ -116,7 +116,7 @@ def test_a_file_that_lies_in_the_run_is_refused_and_nothing_is_made(loop, run, t
 
 
 @pytest.mark.parametrize("name", ["rules.yaml", "compare-A.md", "compare-A.json", "scan.json", "decision.json", "holdout.json", "final.md",
-                                  "ledger.jsonl", "LOG.md", "card.yaml"])
+                                  "ledger.jsonl", "LOG.md", "card.yaml", "controls.json", "controls-1.json"])
 def test_a_copy_of_a_file_of_the_run_is_refused_by_its_name(loop, run, tmp_path, name):
     copy = write(tmp_path / "elsewhere" / name, "a copy made outside the run\n")
     out = tmp_path / "b"
@@ -239,9 +239,10 @@ def test_the_shipped_settings_are_what_the_engine_writes_and_ask_for_a_person():
     assert shipped == orchestrator_settings()
     ask = shipped["permissions"]["ask"]
     for word in ("sai-loop accept", "sai-loop holdout", "sai-loop rescope", "--approved", "--by-judgement", "--endpoint-cleared",
-                 "--attempts-override", "--early"):
+                 "--attempts-override", "--without-controls", "--controls-floor", "--early"):
         assert any(word in rule for rule in ask), word
-    assert "Bash(*sai-loop compare*--again*)" in ask and "Bash(*sai-loop final*--again*)" in ask
+    for command in ("compare", "controls", "final"):
+        assert f"Bash(*sai-loop {command}*--again*)" in ask, command
 
 
 # who decided

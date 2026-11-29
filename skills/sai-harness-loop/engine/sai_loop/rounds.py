@@ -17,12 +17,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .card import card_names, load_card
-from . import ledger, power
+from . import controls, ledger, power
 from .compare import compare_edited, read_compare
 from .frozen import require_frozen
 from .hashing import manifest_text, symlinks_in, tree_entries, tree_sha256
 from .refusals import Refusal
 from .scan import read_scan
+from .suite import judged_count
 from .workspace import Run, atomic_write, checked_reason, copy_agent, now_iso, required_role
 
 DECISION_SCHEMA = "sai-loop/decision/1"
@@ -172,7 +173,7 @@ def compute_status(run: Run) -> Status:
     final = _final_round(run)
     carded = sum(len(card_names(run, number)) for number in range(rules.rounds))
     if stop is None:
-        owed = _owed_open_round(run, closed, candidates)
+        owed = [*controls.owed(run), *_owed_open_round(run, closed, candidates)]
     else:
         owed = []
         report = run.final_report() if "holdout" in rules.tasks else None
@@ -198,7 +199,7 @@ def format_status(status: Status, run: Run) -> list[str]:
              f"round: {status.closed} of {status.budget} ({'open' if status.stop is None else 'stopped'})",
              f"budget: {status.closed} of {status.budget} rounds closed, {status.carded} candidates carded; rounds "
              f"without a keep in a row {status.streak} of {rules.stop_after_no_keep}"]
-    lines += [f"note: {note}" for note in power.notes(rules)]
+    lines += [f"note: {note}" for note in power.notes(rules, judged_count(run, rules.keep_split))]
     reads = holdout_reads(run)
     lines.append("holdout: " + status.holdout + (f" (at {reads[0]['at']})" if len(reads) == 1 else ""))
     if "holdout" in rules.tasks:
@@ -206,6 +207,7 @@ def format_status(status: Status, run: Run) -> list[str]:
         lines.append("final report: " + ("not written" if report is None else f"written ({report['n']})"))
     if status.stop is not None and status.final_round is not None:
         lines.append(f"final agent: round-{status.final_round}/agent")
+    lines.append(controls.status_line(run))
     lines.append("decisions:")
     for state in status.rounds:
         if state.decision is not None:
@@ -220,13 +222,19 @@ def format_status(status: Status, run: Run) -> list[str]:
     return lines
 
 
+def waiver_text(waived: dict | None) -> str:
+    """What a keep that rests on a compare made without the controls adds to the line that says it was kept."""
+    return f"; compared without the controls by {waived['by']}: {waived['reason']}" if waived else ""
+
+
 def _decision_text(decision: dict) -> str:
     if decision["outcome"] == "none":
         return "closed without a keep" + (f": {decision['by_judgement']}" if decision.get("by_judgement") else "")
     compare = decision.get("compare") or "none"
+    waived = waiver_text(decision.get("controls_waived"))
     if decision.get("by_judgement"):
-        return f"kept {decision['candidate']} by judgement (compare {compare}): {decision['by_judgement']}"
-    return f"kept {decision['candidate']} (compare {compare})"
+        return f"kept {decision['candidate']} by judgement (compare {compare}): {decision['by_judgement']}{waived}"
+    return f"kept {decision['candidate']} (compare {compare}){waived}"
 
 
 # accept
@@ -247,7 +255,7 @@ def accept_round(run: Run, number: int, *, candidate: str | None, none: bool, ju
         raise Refusal("no-round-agent", round=number, path=f"round-{number}/agent", previous=number - 1)
     reason = checked_reason(run, judgement, "judgement")
     require_frozen(run)
-    compare_label, scan_label, lever, carried = None, None, None, source
+    compare_label, scan_label, lever, carried, waived = None, None, None, source, None
     if candidate is not None:
         card = load_card(run, number, candidate)
         carried = run.candidate_dir(number, candidate) / "agent"
@@ -275,6 +283,8 @@ def accept_round(run: Run, number: int, *, candidate: str | None, none: bool, ju
             raise Refusal("scan-needed", name=candidate, why=why)
         lever = card.lever
         compare_label = record["decision"] if record else None
+        if record is not None and (record.get("controls") or {}).get("waived"):      # the change rests on a compare made without the controls
+            waived = {"reason": record["controls"]["waived"], "by": record.get("by")}
     target = run.agent_dir(number + 1)
     if target.exists():
         raise Refusal("bad-input", name=f"round-{number + 1}/agent", problem="exists already though round "
@@ -289,11 +299,12 @@ def accept_round(run: Run, number: int, *, candidate: str | None, none: bool, ju
         atomic_write(run.root / "frozen" / f"round-{number + 1}-agent.tsv", manifest_text(entries))
         decision = {"schema": DECISION_SCHEMA, "round": number, "outcome": "none" if candidate is None else "kept",
                     "candidate": candidate, "lever": lever, "compare": compare_label, "by_judgement": reason,
-                    "scan": scan_label, "next_agent_tree_sha256": sha, "by": role, "at": now_iso()}
+                    "controls_waived": waived, "scan": scan_label, "next_agent_tree_sha256": sha, "by": role, "at": now_iso()}
         compared = ledger.latest(run, "compare", round=number, candidate=candidate) if candidate is not None else None
         decision["compare_sha256"] = compared["file_sha256"] if compared else None
         ledger.append(run, "decision", round=number, outcome=decision["outcome"], candidate=candidate,
-                      compare_sha256=decision["compare_sha256"], by_judgement=reason, by=role, next_agent_tree_sha256=sha)
+                      compare_sha256=decision["compare_sha256"], by_judgement=reason, controls_waived=waived and waived["reason"],
+                      by=role, next_agent_tree_sha256=sha)
         decision["ledger_head_sha256"] = ledger.head(run)
         atomic_write(run.round_dir(number) / "decision.json", json.dumps(decision, indent=1) + "\n")
     except BaseException:                           # a copy that failed closes nothing and leaves nothing
@@ -305,9 +316,9 @@ def accept_round(run: Run, number: int, *, candidate: str | None, none: bool, ju
     if candidate is None:
         run.log(number, "closed without a keep" + (f": {reason}" if reason else ""))
     elif reason:
-        run.log(number, f"accepted {candidate} by judgement (compare {compare_label or 'none'}): {reason}")
+        run.log(number, f"accepted {candidate} by judgement (compare {compare_label or 'none'}): {reason}{waiver_text(waived)}")
     else:
-        run.log(number, f"accepted {candidate} (compare {compare_label})")           # no count: LOG.md is read
+        run.log(number, f"accepted {candidate} (compare {compare_label}){waiver_text(waived)}")      # no count: LOG.md is read
     return decision
 
 

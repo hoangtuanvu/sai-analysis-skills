@@ -87,6 +87,9 @@ The task image carries the runtime, so nothing is installed at run time.
 - [ ] Run the baseline on dev and on test, `summarize` both, and re-run every void trial. Read the unjudged tasks' replies.
 - [ ] `init` with the three suite files, the three tasks folders, the agent and the ETHOS; run `verify-frozen`, and check that
   the run folder is out of git.
+- [ ] Record the controls on the test split before the first compare (SKILL.md, step 5): oracle, nop and the export's three agents
+  that use no model, one attempt each, `summarize`d and given to `sai-loop controls`. A weak task the suite shows is fixed with the
+  experts and a new run, never by editing a frozen task.
 - [ ] Have the owner read the agent's `middleware.py`, if it has one, and issue the budget-capped key that candidates run with.
 - [ ] Do one dry run on synthetic tasks (`examples/deepagents-legal/`) with the same runtime, network rules and endpoints
   before round 0 on real data.

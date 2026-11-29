@@ -52,7 +52,9 @@ a worked example on a LangChain Deep Agents agent.
   only when they say so in this conversation, naming the candidate, with `--by` and their role, which the record keeps and the
   engine requires. `references/settings-orchestrator.json` makes the assistant ask the person at the prompt before each of them,
   and before any flag that stands for a person (`--approved`, `--by-judgement`, `--endpoint-cleared`, `--attempts-override`,
-  `--again` of `compare`): install it. A with-approval lever is used only after the person approved that change (`--approved` on
+  `--early`, `--controls-floor` of `init`, `--again` of `compare`, `controls` and `final`, and `--without-controls` of `compare`):
+  install it. The engines take a flag whole and no abbreviation of one (`--with` is not `--without-controls`), because a rule
+  reads the flag in the command's text. A with-approval lever is used only after the person approved that change (`--approved` on
   the card records it). The ETHOS and every expert label are theirs. The model is with-approval by default, and so is a
   per-subagent model or a route between models: the engine reads a subagent's `model` as routing, since it lies under
   `agent.yaml#subagents`, so it will not ask: you do.
@@ -91,14 +93,14 @@ instead; a refusal writes nothing).
 
 ### sai-loop
 
-- `init <run> --suite FILE [--suite FILE …] --tasks dev=DIR --tasks test=DIR [--tasks holdout=DIR] --agent DIR [--ethos FILE] [--rounds N] [--candidates N] [--stop-after-no-keep N] [--attempts dev=1,test=4,holdout=3] [--alpha P] [--gain-alpha P] [--min-judged-tasks N]`:
+- `init <run> --suite FILE [--suite FILE …] --tasks dev=DIR --tasks test=DIR [--tasks holdout=DIR] --agent DIR [--ethos FILE] [--rounds N] [--candidates N] [--stop-after-no-keep N] [--attempts dev=1,test=4,holdout=3] [--alpha P] [--gain-alpha P] [--controls-floor P] [--min-judged-tasks N]`:
   makes the run's folder (new or empty, and out of git) and freezes what no round may change: each suite file (the Harbor
   export writes one for each split, so give each once), each split's tasks, the ETHOS and the baseline agent, which it copies
   to `round-0/agent/`. The budget and the attempts have the defaults step 1 gives. `--alpha` (0.05) is the level at which a
-  drop blocks a KEEP, `--gain-alpha` (0.10) the level the chance of a gain must be below for one (1 turns that test off), and
-  `--min-judged-tasks` (10, or half of the test tasks where there are fewer than 20) the judged tasks a compare needs: all are sealed
-  with the rules. `init` and `status` print an `underpowered` note where the test attempts give a real gain of 15 points less than an 80 %
-  chance of a KEEP (the table in `references/keep-rule.md`: 30 tasks, a 51.5 % base pass rate), and say so where the gain test is off.
+  drop blocks a KEEP, `--gain-alpha` (0.10) the level the chance of a gain must be below for one (1 turns that test off),
+  `--controls-floor` (0.10) the share of the judged tasks a degenerate control may pass (step 5), and `--min-judged-tasks` (10, or half
+  of the test tasks where there are fewer than 20) the judged tasks a compare needs: all are sealed with the rules. `init` and `status` print an `underpowered` note where the judged test tasks and the attempts give a real gain of 15 points less than an 80 %
+  chance of a KEEP (the grid in `references/keep-rule.md`), and say so where the gain test is off.
 - `verify-frozen <run>`: recomputes every frozen hash and names what changed (exit 1 where something did).
 - `card <run> --round N --candidate NAME --lever LEVER --hypothesis TEXT --change TEXT --evidence KIND:REF [KIND:REF …] [--approved]`:
   pre-registers a candidate before it is built or measured, and seeds `round-N/candidates/NAME/agent/` as a copy of the
@@ -107,15 +109,20 @@ instead; a refusal writes nothing).
   rewritten.
 - `scan-diff <run> --round N --candidate NAME`: holds the candidate's changes to its lever's surfaces and out of the tasks'
   text. Exit 1 lists findings, each a kind, a file and a line, never the text it matched.
-- `compare <run> --round N --candidate NAME --baseline SUMMARY --against SUMMARY [--again REASON --by ROLE]`: applies the keep rule to the summaries of
+- `compare <run> --round N --candidate NAME --baseline SUMMARY --against SUMMARY [--again REASON --by ROLE] [--without-controls REASON --by ROLE]`: applies the keep rule to the summaries of
   the agent under study and of the candidate, both on the test split: KEEP if it passes more trials (or as many and more
   checks), no task and no check passes significantly fewer times (a one-sided Fisher exact test at alpha) and its gain is shown
   (the chance of a gain this large if the agents were the same, over all trials, is below gain_alpha), else DROP (exit
-  0); INCOMPLETE or NO DECISION (too few judged tasks included) is no verdict (exit 1). A drop that is not significant does not
+  0); INCOMPLETE or NO DECISION (too few judged tasks, or the controls owed or the suite gameable: step 5) is no verdict (exit 1). A drop that is not significant does not
   block, and is listed with the flipped trials: read them before accepting. Tasks no check judges (`behavior_unchecked`) are left
-  out and listed as unjudged. It takes only summaries `summarize` registered, of the agents it compares, and a candidate's second compare needs `--again REASON` and `--by ROLE`, the person's call (the first record is kept). The rest is `references/keep-rule.md`, which says what a KEEP does not say.
+  out and listed as unjudged. It takes only summaries `summarize` registered, of the agents it compares, and a candidate's second compare needs `--again REASON` and `--by ROLE`, the person's call (the first record is kept), as does one `--without-controls REASON`. The rest is `references/keep-rule.md`, which says what a KEEP does not say.
+- `controls <run> --summary NAME=FILE [--summary NAME=FILE …] --by ROLE [--again REASON]`: records the five controls (step 5) in `controls.json`, never
+  replaced (`--again` keeps the first): `oracle`, `nop`, `abstain`, `echo` and `cite-all`, measured on test, each given once, and `baseline` if you have it. The
+  oracle must pass every task and nop none, else the eval is broken and nothing is recorded; exit 1 where the suite is gameable.
+- `controls-env <run> --out DIR`: holds the export's `controls/sai_controls.py` and `pool.json` to the sha256 the run's frozen test-split suite names, and copies those bytes into a
+  new folder (mode 0700, the files read-only) for `PYTHONPATH`; it prints the commands that run the three, and makes nothing where a file changed or the suite lists none.
 - `status <run>`: where the run is, what is decided, what is owed next, and STOP when the round budget is used or the
-  no-keep rule is met; its `note:` lines say again what `init` said of the run's power. Always exit 0.
+  no-keep rule is met; its `note:` lines say again what `init` said of the run's power. Exit 0; 2 where a frozen folder it counts from is gone.
 - `accept <run> --round N (--candidate NAME | --none) --by ROLE [--by-judgement REASON]`: the person's step: closes the round and
   carries the candidate's agent (or the round's own) into `round-(N+1)/agent/`. It refuses a candidate whose compare is not
   KEEP or whose scan is not clean, unless the person gives `--by-judgement` and a reason, which is logged; a candidate that
@@ -174,9 +181,8 @@ These run outside the engine, from their own skills and command lines, as the te
 
   The second runs a LangChain Deep Agents or LangGraph agent from its own project (its `langgraph.json`) under Harbor's
   `langgraph` agent; the task image already holds the runtime, so Harbor installs nothing (`skip_install`), and the key
-  is read from `OPENAI_API_KEY` in your shell. The last two are controls, run on every split before round 0: `-a oracle` solves
-  each task from its reference, so every task must score 1, and `-a nop` does nothing, so every task must score 0. A task
-  that fails a control is broken: fix the eval, never the run.
+  is read from `OPENAI_API_KEY` in your shell. The last two are controls (step 4): `-a oracle` solves each task from its
+  reference, so every task must score 1, and `-a nop` does nothing, so every task must score 0.
 - `cd <bundle> && compass --config compass.yaml`: runs NeMo Compass on a bundle, from the bundle's folder (its paths resolve
   from the working directory). Its `model` and `api_base` are placeholders that fail closed: replace them with the endpoint
   your policy cleared, and set `COMPASS_API_KEY` to that endpoint's key. Leave `COMPASS_TELEMETRY_LANGSMITH_API_KEY` unset: it
@@ -296,9 +302,7 @@ ETHOS without Mission, Intended behavior, Failure conditions and Change Scope se
   their replies yourself, and tell the person which they are.
 - Run the controls on every split before round 0: `-a oracle` must score 1 on every task and `-a nop` 0. A task that fails a
   control is broken: fix it in the eval set and export again, before `init`. A task found broken later is a reason to end the
-  run, never to change it. A follow-up, not yet run by anything here: controls for the degenerate strategies a verifier can be
-  fooled by, an agent that always abstains and one that cites everything, which should score low too; where the team can write
-  them as agents, run them beside oracle and nop, and treat a task they pass as weak.
+  run, never to change it. The export also ships three controls for the degenerate strategies a verifier can be fooled by: the controls of step 5.
 - Prove the network where the agent must reach only its model endpoint: Docker Desktop on macOS cannot enforce Harbor's
   per-container rules, and Colima or a Linux Docker host can (`references/on-prem.md`).
 
@@ -316,10 +320,26 @@ uv run --frozen --project <skill>/engine sai-loop init <run> --suite <dev suite.
 - Make the first `log` note the endpoint policy of step 1. A run holds the agent's prompts and notes on its failures: it
   stays out of git, and out of anything shared.
 
+### Controls
+
+Record five controls on the test split before round 0: a verifier can be passed by a reply that is no answer, and an agent that always abstains is kept
+against a baseline that fails every answerable task.
+- Run each with `-k 1` (they use no model, so they answer the same every time): `-a oracle` (it passes every task), `-a nop` (none), and the export's `controls/`.
+  Harbor imports those three into its own process, with your environment and keys, so first `sai-loop controls-env <run> --out <a new folder>`, which holds their two files to the
+  hashes of the frozen suite and copies them there (mode 0700); then `PYTHONPATH=<that new folder> HARBOR_TELEMETRY=0 harbor run -p <the test tasks> -a sai_controls:Abstain -k 1`,
+  and `sai_controls:Echo` and `sai_controls:CiteAll` (abstain: a polite refusal; echo: the question given back; cite-all: a window of the corpus's references). Never `PYTHONPATH` the
+  export's own folder, and give them no `--ak`: a control that ran with an option is refused.
+- `sai-loop summarize <job> --run <run> --split test --arm <control> --out <summary>` for each (`--arm cite-all` for the last), then `sai-loop controls <run>
+  --summary oracle=<file> … --summary cite-all=<file> --by <their role>`, with `--summary baseline=<file>` once the baseline's test summary exists.
+- Until then `status` says controls owed and `compare` gives NO DECISION (controls owed). A degenerate control that passes more than a tenth of the judged
+  tasks, or as large a share as the baseline, makes the suite gameable (NO DECISION: suite gameable): a task a control passes is weak, so fix the eval with
+  the experts and start a new run, never by editing a frozen task mid-run. An unjudged task counts toward none. Only the person goes on without the
+  controls: `compare --without-controls REASON --by ROLE`; a keep made so says it, with the reason and the role, in the decision, in `status` and in the final report.
+
 ## 6. A round
 
 A round is numbered from 0 and starts from `round-N/agent/`: the baseline in round 0, then the agent the last `accept` carried
-on. `sai-loop status <run>` says what is owed: do that, and run `sai-loop verify-frozen <run>` before each round.
+on. `sai-loop status <run>` says what is owed (the controls first): do that, and run `sai-loop verify-frozen <run>` before each round.
 
 1. **Measure the agent under study** on dev (`attempts.dev` attempts, 1 by default) and on test (`attempts.test`, 4): a
    Harbor job on each split's tasks, with the agent's folder as the project:

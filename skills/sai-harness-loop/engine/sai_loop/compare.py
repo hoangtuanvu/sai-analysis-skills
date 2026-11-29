@@ -6,7 +6,8 @@
                  over all trials gives a p below gain_alpha, 0.10 by default; 1 turns this test off)
     DROP         anything else
     INCOMPLETE   either side has a void or a missing trial: re-run those first (no verdict)
-    NO DECISION  the attempts per task differ between the sides, or fewer tasks than min_judged_tasks are judged (no verdict)
+    NO DECISION  the attempts per task differ between the sides, or fewer tasks than min_judged_tasks are judged, or the run's
+                 controls are owed or say the suite is gameable (controls.py), unless the person compares without them (no verdict)
 
 This is the keep rule of NVIDIA's FreeCAD harness-optimization example (more runs passed, or as many and more checks) with two
 tests added. A test of the drops in place of "no check passes fewer times": a rule that no task may pass even once fewer was nearly
@@ -23,7 +24,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import ledger, provenance
+from . import controls, ledger, provenance
 from .card import load_card
 from .frozen import require_frozen
 from .hashing import file_sha256, tree_sha256
@@ -128,7 +129,8 @@ def _check_changes(base: dict, cand: dict, alpha: float) -> list[dict]:
 
 
 def compare_summaries(baseline: Summary, candidate: Summary, *, unjudged: frozenset[str] = frozenset(),
-                      alpha: float = DEFAULT_ALPHA, gain_alpha: float = DEFAULT_GAIN_ALPHA, min_judged: int = 1) -> Comparison:
+                      alpha: float = DEFAULT_ALPHA, gain_alpha: float = DEFAULT_GAIN_ALPHA, min_judged: int = 1,
+                      controls_block: tuple[str, list[str]] | None = None) -> Comparison:
     """The keep rule on two summaries (as parsed); the sides' suite, split and agent are the caller's to check.
 
     A KEEP needs the candidate to be better (more passes, or as many and more checks), no significant drop in a task or a
@@ -138,7 +140,8 @@ def compare_summaries(baseline: Summary, candidate: Summary, *, unjudged: frozen
     The tasks in `unjudged` (their suite cases are `behavior_unchecked`: no deterministic check covers them, and a confident
     wrong reply passes) are left out of the passes, the checks, both tests of the drops and the statistics, so they can neither
     make a KEEP nor stop one; they are reported, and a void trial or unequal attempts of one still stop a verdict. Fewer than
-    `min_judged` judged tasks is NO DECISION."""
+    `min_judged` judged tasks is NO DECISION, and so is any comparison `controls_block` (a headline and the reasons) blocks: the
+    controls are owed or the suite is gameable, which no verdict on these trials can be trusted to the contrary of."""
     judged_b = [t for t in baseline.trials if t.task not in unjudged]
     judged_c = [t for t in candidate.trials if t.task not in unjudged]
     base, cand = arm_stats(judged_b), arm_stats(judged_c)
@@ -170,6 +173,9 @@ def compare_summaries(baseline: Summary, candidate: Summary, *, unjudged: frozen
                f"this run needs at least {min_judged} (min_judged_tasks in rules.yaml)"
         return Comparison(NO_DECISION, f"{judged_tasks} judged tasks, {min_judged} needed", [what], base, cand,
                           judged_tasks=judged_tasks, **shared)
+    if controls_block is not None:
+        headline, reasons = controls_block
+        return Comparison(NO_DECISION, headline, list(reasons), base, cand, judged_tasks=judged_tasks, **shared)
     passes_b, passes_c = base["passes"], cand["passes"]
     checks_b, checks_c = base["checks"], cand["checks"]
     better = passes_c > passes_b or (passes_c == passes_b and checks_c > checks_b)
@@ -249,7 +255,8 @@ def _table(base: dict, cand: dict, base_label: str, cand_label: str) -> list[str
     return lines + [f"| {name} | {left} | {right} |" for name, left, right in rows]
 
 
-def markdown(number: int, name: str, comparison: Comparison, base: Summary, cand: Summary, lever: str) -> str:
+def markdown(number: int, name: str, comparison: Comparison, base: Summary, cand: Summary, lever: str,
+             state: dict | None = None) -> str:
     sections = [[f"# Round {number}, candidate {name}: {comparison.decision}"],
                 ["For the orchestrator and the person who owns the run: this report names tasks of the test split, so "
                  "never show it to the experimenter."],
@@ -261,6 +268,11 @@ def markdown(number: int, name: str, comparison: Comparison, base: Summary, cand
         sections.append([f"These counts are of the judged tasks only: {len(tasks)} unjudged "
                          f"task{'s are' if len(tasks) != 1 else ' is'} left out of them (below)."])
     sections.append([f"## Decision: {comparison.decision}", "", *[f"- {reason}" for reason in comparison.reasons]])
+    if state is not None:
+        held = {"owed": "not recorded", "clean": "recorded, the suite is not gameable",
+                "gameable": "recorded, the suite is GAMEABLE"}[state["state"]]
+        sections.append(["## Controls", "", f"The controls are {held}."]
+                        + ([f"Compared without the controls: {state['waived']}"] if state["waived"] else []))
     if comparison.decision in (KEEP, DROP):
         sections += _read_first(comparison)
     detail = _incomplete_lines(comparison, "- ") + _differ_lines(comparison, "- ")
@@ -348,7 +360,7 @@ def console(comparison: Comparison) -> list[str]:
         if comparison.attempts_differ:
             return ["no verdict: the attempts per task differ between the sides, so the counts can't be compared:",
                     *_differ_lines(comparison)]
-        return [f"no verdict: {comparison.reasons[0]}"]
+        return [f"no verdict: {reason}" for reason in comparison.reasons]
     base, cand = comparison.baseline, comparison.candidate
     lines = list(comparison.reasons)
     lost, gained = comparison.flipped["lost"], comparison.flipped["gained"]
@@ -411,10 +423,11 @@ def _keep_earlier(run: Run, number: int, name: str) -> None:
 
 
 def run_compare(run: Run, number: int, name: str, baseline_path: Path, against_path: Path, *, again: str | None = None,
-                by: str | None = None) -> Comparison:
+                by: str | None = None, without_controls: str | None = None) -> Comparison:
     """Compare a candidate's summary against the baseline's, record it in round-N/compare-<name>.json and .md and in the ledger.
     A second compare of the candidate needs `again`, a reason, and keeps the first beside it; it is the person's call, since a
-    candidate measured again until it is kept is likelier kept by chance, so it needs `by`, the role of the person who asks."""
+    candidate measured again until it is kept is likelier kept by chance, so it needs `by`, the role of the person who asks. So is a
+    compare `without_controls` (a reason): the controls must be recorded and the suite not gameable, or the person says why not."""
     run.require_round(number)
     run.require_open(number)
     card = load_card(run, number, name)
@@ -424,7 +437,8 @@ def run_compare(run: Run, number: int, name: str, baseline_path: Path, against_p
     if not cand_dir.is_dir():
         raise Refusal("no-candidate-agent", path=f"round-{number}/candidates/{name}/agent")
     reason = checked_reason(run, again, "--again")
-    role = required_role(by, "with --again") if reason is not None else checked_role(by)
+    waiver = checked_reason(run, without_controls, "--without-controls")
+    role = required_role(by, "with --again or --without-controls") if reason is not None or waiver is not None else checked_role(by)
     folder = run.round_dir(number)
     if (folder / f"compare-{name}.json").exists() and reason is None:
         raise Refusal("compare-exists", round=number, name=name)
@@ -445,11 +459,17 @@ def run_compare(run: Run, number: int, name: str, baseline_path: Path, against_p
     # the ledger's coverage, not the summary's own word for it, says whether every task was run as often as registered
     base = replace(base, missing=max(base.missing, len(entry_b["coverage"]["missing"])))
     cand = replace(cand, missing=max(cand.missing, len(entry_c["coverage"]["missing"])))
+    verdict = controls.gate(run, base, entry_b, unjudged)
+    if waiver is not None and verdict.state == controls.CLEAN:
+        raise Refusal("bad-input", name="--without-controls",
+                      problem="the controls are recorded and the suite isn't gameable: leave it out")
     comparison = compare_summaries(base, cand, unjudged=unjudged, alpha=run.rules.alpha, gain_alpha=run.rules.gain_alpha,
-                                   min_judged=run.rules.min_judged_tasks)
+                                   min_judged=run.rules.min_judged_tasks, controls_block=None if waiver else verdict.block)
     if comparison.decision in (KEEP, DROP):
         comparison.advisory += attempt_notes(run, base, cand)
     comparison.advisory += notes
+    if waiver is not None:
+        comparison.advisory.append(f"compared without the controls ({verdict.why()}): {waiver}")
     if reason is not None:
         _keep_earlier(run, number, name)
     record = {
@@ -462,15 +482,16 @@ def run_compare(run: Run, number: int, name: str, baseline_path: Path, against_p
         "arms": {"baseline": {"job": base.job, "arm": base.arm, "stats": comparison.baseline},
                  "candidate": {"job": cand.job, "arm": cand.arm, "stats": comparison.candidate}},
         "summaries": {"baseline": entry_b["summary_sha256"], "candidate": entry_c["summary_sha256"]}, "again": reason, "by": role,
-        "unjudged": comparison.unjudged, "advisory": comparison.advisory,
+        "unjudged": comparison.unjudged, "controls": verdict.record(waiver), "advisory": comparison.advisory,
         "baseline_tree_sha256": tree_sha256(base_dir), "candidate_tree_sha256": tree_sha256(cand_dir), "at": now_iso()}
     text = json.dumps(record, indent=1, ensure_ascii=False) + "\n"
     atomic_write(folder / f"compare-{name}.json", text)
-    atomic_write(folder / f"compare-{name}.md", markdown(number, name, comparison, base, cand, card.lever))
+    atomic_write(folder / f"compare-{name}.md", markdown(number, name, comparison, base, cand, card.lever, record["controls"]))
     ledger.append(run, "compare", round=number, candidate=name, decision=comparison.decision, file=f"compare-{name}.json",
                   file_sha256=file_sha256(folder / f"compare-{name}.json"), baseline_summary_sha256=entry_b["summary_sha256"],
                   candidate_summary_sha256=entry_c["summary_sha256"], candidate_tree_sha256=record["candidate_tree_sha256"],
-                  again=reason, by=role)
+                  again=reason, by=role, controls_waived=waiver)
     said = f"; again: {reason}; by {role}" if reason else f"; by {role}" if role else ""
+    said += f"; without the controls: {waiver}" if waiver else ""
     run.log(number, f"compare {name}: {comparison.decision}{said}")                                       # no count: LOG.md is read
     return comparison

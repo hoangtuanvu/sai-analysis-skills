@@ -32,6 +32,7 @@ import sys
 from collections import Counter
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from .check import check
 from .compass_check import check_bundle
@@ -61,10 +62,20 @@ from .stacks import Retired, Stack, load_catalog
 from .tokens import CHOICES
 
 
+class _Parser(argparse.ArgumentParser):
+    """A parser that takes a long option whole. argparse takes any unambiguous prefix of one, so `compass-input ... --endpoint-c`
+    would be `--endpoint-cleared`, the user's word that the endpoint is cleared, and a rule that asks for it by name would never
+    see it: a flag that stands for a person is written out. `allow_abbrev` is not inherited by a subparser, but the class is
+    (`add_subparsers` makes each subparser of its parent's class), so no command is left out."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **{**kwargs, "allow_abbrev": False})
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="sai-trace",
-                                     description="Digest an agent's trace files (Langfuse exports) into a review "
-                                                 "folder, check an analysis against the digest, render a report.")
+    parser = _Parser(prog="sai-trace",
+                     description="Digest an agent's trace files (Langfuse exports) into a review "
+                                 "folder, check an analysis against the digest, render a report.")
     sub = parser.add_subparsers(dest="command", required=True)
     digest = sub.add_parser("digest", help="trace files → a review folder: review.json, digest.json and digest.md")
     digest.add_argument("files", nargs="+", type=Path, metavar="TRACE_FILE",

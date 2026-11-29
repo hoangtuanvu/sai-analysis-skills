@@ -115,6 +115,26 @@ built with `sai-eval-set` (the [walkthrough](../legal-agent/walkthrough.md) buil
    sai-loop init <run> --suite <suite.json> --tasks dev=<dev tasks> --tasks test=<test tasks> --tasks holdout=<holdout tasks> --agent examples/deepagents-legal/agent --ethos examples/deepagents-legal/ETHOS.md
    ```
 
+   Before round 0, record the controls on the test split: Harbor's `-a oracle` (it must pass every task) and `-a nop` (none), and the three
+   agents the export wrote in `controls/` beside the test `suite.json`, which use no model (one attempt each). Harbor imports those three into
+   its own process, with your environment and keys, so `sai-loop controls-env` first holds their two files to the hashes the run's frozen
+   `suite.json` names and copies exactly those bytes into a new folder only you can enter, which is the one that goes on `PYTHONPATH`:
+
+   ```bash
+   sai-loop controls-env <run> --out <controls dir>
+   PYTHONPATH=<controls dir> HARBOR_TELEMETRY=0 harbor run -p <test tasks> -a sai_controls:Abstain -k 1 -o <jobs dir> --job-name abstain -y
+   ```
+
+   The same with `sai_controls:Echo` and `sai_controls:CiteAll`; `sai-loop summarize <job> --run <run> --split test --arm abstain --out <summary>` for
+   each job, then `sai-loop controls <run> --summary oracle=<file> --summary nop=<file> --summary abstain=<file> --summary echo=<file> --summary
+   cite-all=<file> --by <role>`. On this example's 18 test tasks, run for real under Harbor 0.27.0, the oracle passes 18 and nop 0, Abstain passes none,
+   Echo passes 2 and CiteAll passes 2. Echo's: the question of `qa-docs-0001` (and of its unaccented variant) names the article it requires, so repeating
+   it cites the evidence. CiteAll's: it cites a window of ten of the pool's 29 references, and the window of `qa-future-0001-unaccented` and of
+   `qa-unheld-0001` holds the one provision each requires and the law it forbids is outside it, and no typed check asks for more. Each is 11 % of the judged
+   tasks, over the default floor of 10 %, so the suite is gameable and `compare` gives no verdict until the weak cases are fixed with their experts in a new
+   run: a dry run on this example gives `init` `--controls-floor 0.15`, or `compare` the person's `--without-controls`. The controls are in the
+   `sai-harness-loop` skill, step 5.
+
 3. **Run the agent under study on the tasks.** Harbor's `langgraph` agent runs the agent folder as a project; the image
    already holds the runtime, so Harbor installs nothing (`skip_install`):
 

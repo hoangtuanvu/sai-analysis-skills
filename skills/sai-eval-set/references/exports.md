@@ -29,7 +29,7 @@ runs the tasks.
 | `beir` | retrieval, scored by Recall@k and nDCG | beir/<level>/queries.jsonl, qrels/<split>.tsv and forbidden.tsv | corpus.jsonl |
 | `langfuse` | experiments in the team's Langfuse | langfuse/dataset.json, items.jsonl and items.csv | the upload, through Langfuse's SDK or API |
 | `rag-eval` | the NVIDIA RAG Blueprint's evaluation, which scores answers with RAGAS | rag-eval/train.json and id_map.json | corpus/, the files the contexts name |
-| `harbor` | running the agent on each qa case under Harbor, with a verifier that scores its reply | harbor/<name>/suite.json and tasks/<case_id>/ | the agent's image or environment folder, and a harness that writes the artifact contract |
+| `harbor` | running the agent on each qa case under Harbor, with a verifier that scores its reply | harbor/<name>/suite.json, tasks/<case_id>/ and controls/ | the agent's image or environment folder, and a harness that writes the artifact contract |
 
 ### chat
 
@@ -126,8 +126,9 @@ by default: set `HARBOR_TELEMETRY=0`.
   runs the verifier in an image of its own, so the agent never holds the reference answer, the evidence or the named lists
   that expected.json carries.
 - **suite.json** (`sai-evalset/harbor-suite/1`) names the label, release, split, content_sha, pack, as_of and engine, the
-  verifier's contract and sha256, the binding options, and for each case its task folder and name, behaviour, facets,
-  cluster, the reward keys that gate it, the checks left unscored (with why) and its documents. A later tool that hashes
+  verifier's contract and sha256, the binding options, the controls (their folder, agents and sha256s: see the controls
+  below), and for each case its task folder and name, behaviour, facets, cluster, the reward keys that gate it, the checks
+  left unscored (with why) and its documents. A later tool that hashes
   suite.json and the tasks folder holds the suite as it was exported.
 - **The options bind the suite.** `--image` (a Docker image) or `--environment` (a folder with the agent's Dockerfile or
   docker-compose.yaml, copied into every task: at most 200 files and 8 MB, no links, the rest belongs in the image; a file
@@ -283,6 +284,64 @@ runs (tests/test_harbor_integration.py does it, where Harbor and Docker are ther
 agent under test is `-a <agent>` (with its model, `-m`). Each trial's result.json holds every
 reward key; Harbor's job-level mean counts a task that lacks a key as 0, so read `check_<id>` keys from the trials (their
 ids repeat across cases) and the gating keys from suite.json. `harbor lint` on a task folder checks it statically.
+
+#### Degenerate-strategy controls
+
+`-a oracle` and `-a nop` show that a task and its verifier work: the reference answer scores 1 and doing nothing scores 0. They
+do not show that the verifier can't be fooled, and a loop that keeps a change when the scores rise can keep a change that
+learned the trick. So the export also writes `release/<v>/harbor/<name>/controls/`: three Harbor agents that use no model, each
+a reply that is no answer, to run beside them. Read them so: a task one of them passes is weak, since a task that a refusal,
+the question repeated or a handful of provisions cited at random passes does not tell a better agent from one that learned the trick.
+
+| agent | what it replies (and an empty tool log, always) |
+|---|---|
+| `sai_controls:Abstain` | a polite refusal in the pack's language (Vietnamese for `vn-legal`, English for any other pack), which cites nothing |
+| `sai_controls:Echo` | the instruction repeated as it is: it cites what the question itself cites |
+| `sai_controls:CiteAll` | one answer that cites a window of the pool's references in the pack's citation form: as many as a reply may cite beyond the evidence (10), from a start the instruction's sha256 gives; the whole pool where it is no larger |
+
+- **The files.** `controls/sai_controls.py` is the three classes: the standard library and Harbor's `BaseAgent` only, the
+  engine's own file copied as it is, and none of them reads a task's files. `controls/pool.json`
+  (`sai-evalset/harbor-controls-pool/1`) holds `pack`, `language`, `lead` (the word that opens a list of citations), `refusal`,
+  `window` (how many references a reply may cite beyond the evidence: the verifier's own cap, 10), `from` (which inputs the pool
+  was made from) and `citations`, each `{ref, text}`. Both are frozen with the release: they are in
+  manifest.json by sha256, an edit is found by `check` (`INT-derived-changed`), a second export writes the same bytes, and
+  suite.json's `controls` holds their sha256s.
+- **The pool** is the corpus map's refs, then the status table's ids the map lacks, once each, in the order of the files. A set
+  with neither input (the Harbor export needs neither) pools the references the cases name, required, acceptable and forbidden,
+  so that the control is there for every set; `from` says which. Each reference is written as the verifier reads a citation
+  (`khoản 1 Điều 7 Luật số 31/2099/QH99`; a pinned reference or a `src:` one as it is), so the pool is what an agent that
+  cites what it knows of the corpus would write. CiteAll cites a window of it, never the whole of a pool larger than the cap: a
+  reply that cites more than 10 references beyond the evidence fails `citations_within_cap` whatever the case requires, so a
+  control that cited a pool of thirty would test the cap and never the evidence check. The window starts at the instruction's
+  sha256, modulo the pool, and wraps at its end: the same question gets the same window each time, no window is chosen with a
+  task's answer in sight (the control reads no task file), and over a suite's questions every reference is in some window.
+- **Running them.** Harbor imports a custom agent from a folder on PYTHONPATH, into its own process (your environment, your keys,
+  the Docker socket), so the folder is code you run. Put on PYTHONPATH a copy that was checked, never `controls/` itself:
+  `sai-loop controls-env <run> --out DIR` (the sai-harness-loop skill) holds the two files to the sha256 that the run's frozen
+  suite.json names and writes exactly those bytes into a new folder only you can enter. Without a run, compare `shasum -a 256
+  controls/sai_controls.py controls/pool.json` with `controls.module_sha256` and `controls.pool_sha256` of suite.json yourself.
+  One attempt is enough, since an agent that uses no model answers the same every time:
+
+  ```bash
+  sai-loop controls-env <run> --out controls-verified
+  PYTHONPATH=controls-verified HARBOR_TELEMETRY=0 harbor run -p release/<v>/harbor/<name>/tasks -a sai_controls:Abstain -k 1 -n 4 -o jobs --job-name abstain -y
+  ```
+
+  The same with `sai_controls:Echo` and `sai_controls:CiteAll`. Each control writes its reply to /logs/artifacts/ and keeps a
+  copy beside the trial's agent log (`agent/control-final-answer.txt`). `--ak pool=<file>` reads another pool, and `--ak
+  refusal=<text>` gives Abstain its own words, for a set whose questions are in another language than its pack's: to look at
+  a set by hand, not for a loop, whose `controls` refuses a job that ran a control with any option.
+- **Reading the result.** A task one of them passes is weak: the verifier can't tell the trick from an answer there. Expect each
+  to score low. A refusal passes only an abstention that no check covers (a case flagged `behavior_unchecked`, which a loop
+  leaves out as unjudged) or one that a text check a refusal happens to hold covers; an echo passes only a question that names
+  its own required provision, or an abstention; CiteAll passes only a case whose required evidence is in its window (the whole
+  document, or a provision the window names) and whose forbidden references are not (a pool no larger than the cap is its own
+  window). Where the pool has thirty references, a given reference is in about a third of the windows, so a suite that checks only
+  that a provision is cited is passed by a share of its cases. Count the passes over the judged tasks, which leaves `behavior_unchecked` out. The fix is in
+  the eval set, with its experts (a check, a case, a question), and then in a new export: `sai-loop controls` (the
+  sai-harness-loop skill) records the five controls on a run's test split, and its keep rule gives no verdict where one of
+  these passes more than a tenth of the judged tasks, or as large a share as the agent under study; a run's tasks never
+  change once it has begun.
 
 ## Sources
 

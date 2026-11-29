@@ -53,16 +53,21 @@ def loop(capsys, request):
     the keep rule and what follows, not about where a summary came from or the immutability of a compare.
     A test marked `strict_ledger` gets no such help, and sees the gate as a person does. Likewise the person's steps (accept,
     holdout, rescope, and a compare given --again) are given `--by` with a role where a test gives none, unless the test is marked
-    `strict_roles`."""
+    `strict_roles`. A compare needs the run's controls recorded, or the person's `--without-controls`: where a test gives neither
+    and the run has no controls, the compare is given the waiver, unless the test is marked `strict_controls`."""
     strict = request.node.get_closest_marker("strict_ledger") is not None
     roles = request.node.get_closest_marker("strict_roles") is None
+    waived = request.node.get_closest_marker("strict_controls") is None
 
     def call(*argv) -> Result:
         from sai_loop import cli
         args = [str(item) for item in argv]
-        if not strict and args and args[0] in ("compare", "final"):
+        if not strict and args and args[0] in ("compare", "final", "controls"):
             from tests.helpers import register_given_summaries
             args = register_given_summaries(args)
+        if waived:
+            from tests.helpers import with_waiver
+            args = with_waiver(args)
         if roles:
             from tests.helpers import with_role
             args = with_role(args)

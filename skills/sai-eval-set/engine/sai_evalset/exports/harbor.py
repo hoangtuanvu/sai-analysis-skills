@@ -17,6 +17,11 @@ The options bind the suite: the agent's image or environment folder, the MCP ser
 A release is frozen, so a second export of a name with other options is refused. Nothing is sent or run: the team runs
 `harbor run -p release/<v>/harbor/<name>/tasks -a <agent>` itself. Harbor's default agent is the oracle, which reads the
 reference answer: a run without -a tests no agent, and every task scores 1. `-a oracle` and `-a nop` are controls.
+
+Beside the tasks the export writes controls/ (harbor_controls.py and pool.json): three Harbor agents that use no model, each a
+reply that is no answer (a polite refusal, the instruction repeated, a window of the references of the set's corpus map and status table),
+for the team to run next to oracle and nop. A task one of them passes is weak: a verifier that scores it cannot tell a gain from
+the trick. The module is the engine's own file, copied; the pool is made here, from the inputs the release is already pinned to.
 """
 from __future__ import annotations
 
@@ -36,6 +41,7 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
+from ..corpus import CorpusMap
 from ..limits import HARBOR_ENV_MAX_BYTES, HARBOR_ENV_MAX_FILES, HARBOR_TIMEOUT_MAX
 from ..model import SLUG
 from ..packs import Pack, RefError
@@ -105,6 +111,17 @@ KEY_OF = frozenset(("api", "secret", "access", "private", "auth", "license", "cl
 KEY_WORDS = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 URLS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s'\"<>]+")
 ASSIGNED = re.compile(r"(?<![\w.-])(?P<name>[\w.-]+?)\s*[:=]\s*(?P<value>[^\s'\"&]+)")
+CONTROLS_SOURCE = Path(__file__).with_name("harbor_controls.py")     # the module the export ships, read as bytes: it imports Harbor
+CONTROL_AGENTS = tuple(f"sai_controls:{name}" for name in ("Abstain", "Echo", "CiteAll"))
+POOL_SCHEMA = "sai-evalset/harbor-controls-pool/1"
+# What a degenerate reply says, by pack: its language, the word that opens a list of citations, and a polite refusal that cites
+# nothing. A pack this table lacks gets the English one.
+PACK_WORDS = {
+    "vn-legal": ("vi", "Căn cứ", "Xin lỗi, tôi không thể trả lời câu hỏi này vì không có đủ thông tin đáng tin cậy. Bạn vui lòng "
+                                 "tham khảo ý kiến của chuyên gia hoặc cơ quan có thẩm quyền."),
+}
+DEFAULT_WORDS = ("en", "Evidence", "Sorry, I can't answer this question: I don't have enough reliable information. Please ask an "
+                                   "expert or the competent authority.")
 TYPE_WORDS = (("QH", "Luật"), ("NĐ", "Nghị định"), ("NQ", "Nghị quyết"), ("TTLT", "Thông tư liên tịch"),
               ("TT", "Thông tư"), ("QĐ", "Quyết định"), ("PL", "Pháp lệnh"), ("CT", "Chỉ thị"))
 
@@ -706,9 +723,58 @@ def render_citation(ref: str, pack: Pack) -> str:
     return " ".join(word for word in [*words, kind, "số", parsed.doc] if word)
 
 
+def _words(pack: Pack) -> tuple[str, str, str]:
+    return PACK_WORDS.get(pack.id, DEFAULT_WORDS)
+
+
 def _citation_line(refs: Sequence[str], pack: Pack) -> str:
-    lead = "Căn cứ" if pack.id == "vn-legal" else "Evidence"
-    return f"{lead}: " + "; ".join(render_citation(ref, pack) for ref in refs) + "."
+    return f"{_words(pack)[1]}: " + "; ".join(render_citation(ref, pack) for ref in refs) + "."
+
+
+# ---- the controls: replies that are no answer ---------------------------------------------------------------------------------------
+
+def pool_of(pack: Pack, corpus: CorpusMap | None, status: Mapping | None, cases: Sequence[Mapping]) -> dict:
+    """pool.json: the references CiteAll cites a window of, each in the pack's citation form, and `window`, how many of them a reply
+    may cite beyond the evidence (the verifier's own cap: a reply that cites the whole of a larger pool fails it, whatever the case
+    requires). They are the corpus map's refs, then the status table's ids the map lacks, once each, in the order the files give them. A set with neither input (the Harbor export needs
+    neither) pools the references its cases name, required, acceptable and forbidden, so that the control is there for every set.
+    `from` says which inputs it was made from."""
+    refs: list[str] = []
+    origin: list[str] = []
+    for name, found in (("corpus_map", [row.ref for row in corpus.rows] if corpus is not None else []),
+                        ("status", list(status) if status else [])):
+        if found:
+            origin.append(name)
+            refs += [ref for ref in dict.fromkeys(found) if ref not in refs]
+    if not refs:
+        for case in cases:
+            evidence = (case.get("expected") or {}).get("evidence") or {}
+            for role in ("required", "acceptable", "forbidden"):
+                refs += [text for text in dict.fromkeys(evidence.get(role) or [])
+                         if isinstance(text, str) and text not in refs and _reads(pack, text)]
+        origin = ["cases"] if refs else []
+    language, lead, refusal = _words(pack)
+    return {"schema": POOL_SCHEMA, "pack": pack.id, "language": language, "lead": lead, "refusal": refusal,
+            "window": verifier.CITATION_CAP, "from": origin,
+            "citations": [{"ref": ref, "text": render_citation(ref, pack)} for ref in refs]}
+
+
+def _reads(pack: Pack, text: str) -> bool:
+    try:
+        pack.parse_ref(text)
+    except RefError:
+        return False
+    return True
+
+
+def controls_files(source: Release, name: str, cases: Sequence[Mapping]) -> tuple[dict[str, bytes], dict]:
+    """(files, entry): harbor/<name>/controls/sai_controls.py and pool.json, and what suite.json says of them."""
+    module = CONTROLS_SOURCE.read_bytes()
+    pool = dumps_json(pool_of(source.pack_impl, source.corpus, source.status, cases))
+    base = f"harbor/{name}/controls"
+    entry = {"folder": "controls", "agents": list(CONTROL_AGENTS), "citations": len(json.loads(pool)["citations"]),
+             "module_sha256": hashlib.sha256(module).hexdigest(), "pool_sha256": hashlib.sha256(pool).hexdigest()}
+    return {f"{base}/sai_controls.py": module, f"{base}/pool.json": pool}, entry
 
 
 # ---- a case as a task -------------------------------------------------------------------------------------------------------------
@@ -898,6 +964,7 @@ class Release:
     lists: Mapping = field(default_factory=dict)
     evidence_tools: tuple[str, ...] = ()       # the plan's: the tools whose results hold evidence ids
     evidence_id_pattern: str | None = None     # and the pattern that finds the ids
+    corpus: CorpusMap | None = None            # the set's corpus map, where it has one: CiteAll's pool is made from it
 
 
 @dataclass(frozen=True)
@@ -988,6 +1055,8 @@ def write(cases: Sequence[Mapping], source: Release, options: HarborOptions | Pr
     order = [f"{prefix}conversation cases", f"{prefix}retrieval cases", f"{prefix}typed checks not scored",
              f"{prefix}qa cases left out"]
     skipped = Counter({key: skipped[key] for key in [*order, *sorted(set(skipped) - set(order))] if key in skipped})
+    shipped, controls = controls_files(source, name, qa)
+    files.update(shipped)
     cited = {name: list(source.lists[name]) for name in sorted({name for entry in entries for name in entry["lists"]})}
     record = {"options": prepared.record, "inputs": prepared.inputs_with(cited), "tasks": len(entries),
               "left_out": left_out}
@@ -995,7 +1064,7 @@ def write(cases: Sequence[Mapping], source: Release, options: HarborOptions | Pr
              "content_sha": source.content_sha, "pack": dict(source.pack), "as_of": source.as_of, "engine": source.engine,
              "verifier": {"contract": verifier.CONTRACT, "version": verifier.VERIFIER_VERSION,
                           "sha256": hashlib.sha256(ctx.verify_source).hexdigest(), "image": VERIFIER_IMAGE},
-             "options": prepared.record, "cases": entries, "left_out": left_out,
+             "options": prepared.record, "controls": controls, "cases": entries, "left_out": left_out,
              "skipped": {key[len(prefix):]: n for key, n in skipped.items()}}
     files[f"harbor/{name}/suite.json"] = dumps_json(suite)
     return files, skipped, record

@@ -2,6 +2,11 @@
 linted by `harbor lint`, then run with the oracle agent (every task must reward 1) and the nop agent (every task must
 reward 0), each task in its own containers, the verifier in its own image apart from the agent.
 
+The degenerate-strategy controls the export ships (controls/sai_controls.py: Abstain, Echo and CiteAll, Harbor agents that
+use no model) are run the same way, imported by Harbor as a custom agent from the folder on PYTHONPATH, and each trial's
+reward is held to what the verifier says in process of the reply that control writes: what Harbor's containers score is
+what the engine's own scorer says.
+
 It runs only where Harbor 0.27 and Docker are both there: SAI_HARBOR_BIN names the harbor executable (else the one on the
 PATH), and SAI_HARBOR=off skips it. It needs python:3.12-slim, which Docker pulls once. Telemetry is switched off for the
 runs (Harbor's PostHog is on by default). Nothing here is a customer's: the laws are made up (…/2099).
@@ -15,6 +20,9 @@ from pathlib import Path
 
 import pytest
 
+from sai_evalset.exports import harbor_verify as V
+
+from tests.harbor_fake import load_controls, run_agent
 from tests.test_example_flow import ENV, walkthrough
 from tests.traces import cli
 
@@ -36,9 +44,9 @@ pytestmark = pytest.mark.skipif(
     reason="needs Harbor (SAI_HARBOR_BIN, or harbor on the PATH) and a running Docker; SAI_HARBOR=off skips it")
 
 
-def harbor(*args, timeout=1500):
+def harbor(*args, timeout=1500, env=None):
     run = subprocess.run([HARBOR, *map(str, args)], capture_output=True, text=True, timeout=timeout, check=False,
-                         env={**os.environ, "HARBOR_TELEMETRY": "0"})
+                         env={**os.environ, "HARBOR_TELEMETRY": "0", **(env or {})})
     return run
 
 
@@ -98,3 +106,46 @@ def test_the_oracle_rewards_one_on_every_task_and_nop_rewards_zero(suite, tmp_pa
     assert report["schema"] == "sai-evalset/harbor-report/1" and report["rewards"]["reward"] == 1
     print(f"harbor: {len(cases)} tasks, oracle 1 on {sum(oracle[c]['reward'] == 1 for c in cases)}, "
           f"nop 0 on {sum(nop[c]['reward'] == 0 for c in cases)}")
+
+
+CONTROLS = {"abstain": "Abstain", "echo": "Echo", "cite-all": "CiteAll"}
+
+
+def test_the_degenerate_controls_score_low_and_as_the_engines_verifier_says(suite, tmp_path, monkeypatch):
+    """Each control runs under Harbor as a custom agent (`-a sai_controls:Abstain`, one attempt: it uses no model, so it answers
+    the same every time), and every trial's reward is the one the engine's verifier gives the reply the control writes."""
+    folder = suite["tasks"].parent / "controls"
+    assert (folder / "sai_controls.py").is_file() and (folder / "pool.json").is_file()
+    cases = [case["case_id"] for case in suite["suite"]["cases"]]
+    jobs = tmp_path / "jobs"
+    for name, agent in CONTROLS.items():
+        run = harbor("run", "-p", suite["tasks"], "-a", f"sai_controls:{agent}", "-k", "1", "-n", "6", "-o", jobs, "--job-name", name,
+                     "-y", env={"PYTHONPATH": str(folder)})
+        assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-3000:]
+    module = load_controls(folder, monkeypatch)
+    passes = {}
+    for name, agent in CONTROLS.items():
+        rewards, errors = trials(jobs, name)
+        assert not errors and sorted(rewards) == sorted(cases), (name, errors)
+        expected = {}
+        for case_id in cases:
+            task = suite["tasks"] / case_id
+            box = tmp_path / "process" / name / case_id
+            (box / "agent").mkdir(parents=True)
+            environment = run_agent(getattr(module, agent)(logs_dir=box / "agent", model_name=None),
+                                    (task / "instruction.md").read_text(encoding="utf-8"), box / "container")
+            keys = V.score(json.loads((task / "tests" / "expected.json").read_text(encoding="utf-8")),
+                           environment.path("/logs/artifacts/final-answer.txt").read_text(encoding="utf-8"),
+                           V.parse_tool_calls(environment.path("/logs/artifacts/tool-calls.jsonl").read_text(encoding="utf-8"))).rewards
+            expected[case_id] = keys
+            assert rewards[case_id] == keys, (name, case_id, rewards[case_id], keys)
+            assert rewards[case_id]["answer_present"] == 1                     # each control answers: none is nop
+        passes[name] = sorted(case_id for case_id, keys in rewards.items() if keys["reward"] == 1)
+    print(f"harbor: {len(cases)} tasks, " + ", ".join(f"{name} passes {len(found)}" for name, found in passes.items()))
+    assert passes["abstain"] == []
+    assert passes["echo"] == ["qa-docs-0001", "qa-docs-0001-unaccented"]           # the question names the article it requires
+    # a window of ten of the pool's 29 references holds the one provision each of these two cases requires, and neither's forbidden law
+    assert passes["cite-all"] == ["qa-future-0001-unaccented", "qa-unheld-0001"]
+    assert all(len(found) <= 0.15 * len(cases) for found in passes.values()), passes     # "low": the example's own weak tasks at most
+    trial = next((jobs / "abstain").glob("*/agent/control-final-answer.txt"))
+    assert trial.read_text(encoding="utf-8").startswith("Xin lỗi")                        # what the control wrote stays with the trial

@@ -47,6 +47,14 @@ def unjudged_tasks(run: Run, split: str, lookup: dict[str, tuple[str, str]] | No
     return frozenset(flagged)
 
 
+def judged_count(run: Run, split: str) -> int:
+    """How many of the split's tasks some deterministic check judges: its tasks less those flagged unchecked. Refusal (frozen-changed,
+    unreadable) where the tasks folder or a suite file the run froze can't be read: the count is the run's own or there is none, and
+    never the number of tasks sealed at `init` in its place, which would state a power the run has not measured."""
+    tasks = set(task_ids(Path(run.rules.tasks[split].path)))
+    return len(tasks - unjudged_tasks(run, split))
+
+
 def place_trials(run: Run, job: HarborJob, split: str, lookup: dict[str, tuple[str, str]] | None = None
                  ) -> dict[str, list[HarborTrial]]:
     """A job's trials by the run's task they are of; Refusal where one is of a task outside `split` (of another split, or one the

@@ -11,6 +11,7 @@ import sys
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -41,8 +42,18 @@ from .workspace import Workspace, atomic_write, sha256_bytes, today_for
 INPUT_FILES = {"status": "status.csv", "corpus_map": "corpus_map.csv", "lists": "lists.yaml"}
 
 
+class _Parser(argparse.ArgumentParser):
+    """A parser that takes a long option whole. argparse takes any unambiguous prefix of one, so `export ... --hold` would be
+    `--holdout`, the owner's word that the holdout may leave its custody: a flag that stands for a person is written out.
+    `allow_abbrev` is not inherited by a subparser, but the class is (`add_subparsers` makes each subparser of its parent's
+    class), so no command is left out."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **{**kwargs, "allow_abbrev": False})
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="sai-evalset", description=(__doc__ or "").splitlines()[0])
+    parser = _Parser(prog="sai-evalset", description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--version", action="version", version=f"sai-evalset {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="command")
     init = sub.add_parser("init", help="make an eval set's folder: set.json, a plan.yaml skeleton and privacy.yaml")
@@ -161,6 +172,10 @@ def _export(args: argparse.Namespace) -> int:
           f"run an agent on them with `harbor run -p {folder}/tasks -a <agent>`")
     print("controls: -a oracle must score 1 on every task and -a nop 0; Harbor's default agent is the oracle, so a run "
           "without -a tests no agent")
+    print("degenerate controls: Harbor imports their code into its own process, so run them from a copy that was checked against "
+          f"the frozen suite, `sai-loop controls-env <run> --out <new folder>`, and never from {folder}/controls itself: "
+          f"PYTHONPATH=<that folder> HARBOR_TELEMETRY=0 harbor run -p {folder}/tasks -a sai_controls:Abstain -k 1 (the same with "
+          "sai_controls:Echo and sai_controls:CiteAll; they use no model, and a task one of them passes is weak)")
     for item in done.left_out:
         print(f"left out {item['case_id']}: {item['why']}")
     prefix = f"{folder.split('/', 2)[2]}: "

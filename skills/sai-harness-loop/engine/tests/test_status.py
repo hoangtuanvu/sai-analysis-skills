@@ -16,7 +16,7 @@ def status(loop, run):
 
 
 def owed(text: str) -> str:
-    return text.split("owed:")[1]
+    return text.split("\nowed:\n", 1)[1]                 # the list under the header: a bullet may say "owed:" itself
 
 
 def accept(loop, run, number=0, name="A", extra=()):
@@ -212,3 +212,44 @@ def test_a_compare_record_that_was_edited_is_owed_a_compare_again_with_a_reason_
     path = run / "round-0" / "compare-A.json"
     path.write_text(path.read_text(encoding="utf-8").replace('"decision": "KEEP"', '"decision": "DROP"'), encoding="utf-8")
     assert "again with --again REASON --by ROLE" in owed(status(loop, run))
+
+
+# the power note counts the run's own judged tasks, so it needs the tasks and the suite
+
+def test_status_refuses_where_the_tasks_of_the_keep_split_are_gone_and_says_nothing_of_the_run_s_power(loop, run, world, tmp_path):
+    """The note's number is the test tasks the suite does not flag as unchecked. Where the folder that holds them has moved, the
+    count is not the run's: falling back to the number sealed at `init` would state a power the run has not measured. Refused,
+    as every command that reads a frozen folder is (`verify-frozen` names what changed)."""
+    world.test.rename(tmp_path / "moved")
+    done = loop("status", run)
+    assert done.code == 2 and done.key == "frozen-changed" and "tasks.test" in done.err
+    assert "note:" not in done.out and "state:" not in done.out
+
+
+def test_status_refuses_where_the_suite_is_gone_or_is_no_longer_json(loop, run, world):
+    world.suite.write_text("{not json", encoding="utf-8")
+    done = loop("status", run)
+    assert done.code == 2 and done.key == "frozen-changed" and "no longer JSON" in done.err
+    world.suite.unlink()
+    done = loop("status", run)
+    assert done.code == 2 and done.key == "frozen-changed" and "nothing at" in done.err
+
+
+def test_judged_count_refuses_and_never_returns_a_number_it_could_not_count(run, world, tmp_path):
+    import pytest
+    from sai_loop.refusals import Refusal
+    from sai_loop.suite import judged_count
+    opened = Run.open(run)
+    assert judged_count(opened, "test") == 3
+    world.test.rename(tmp_path / "moved")
+    with pytest.raises(Refusal) as caught:
+        judged_count(opened, "test")
+    assert caught.value.key == "frozen-changed"
+
+
+def test_the_documents_say_status_exits_2_where_the_folder_it_counts_from_is_gone():
+    from tests.test_docs import CONTRACTS
+    from tests.test_skill_docs import TEXT
+    assert "Exit 0; 2 where a frozen folder it counts from is gone." in " ".join(TEXT.split())
+    assert ("| `status` | 0: STOP is a line of its output, not an exit code; 2 refused: not a run, or the tasks folder or suite file it "
+            "counts the judged tasks from is gone (`frozen-changed`; `verify-frozen` names what changed) |") in CONTRACTS

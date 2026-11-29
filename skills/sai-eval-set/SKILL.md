@@ -238,6 +238,8 @@ The path is references/sheets.md, "From draft to eligible".
   command left out or skipped, how many cases suite.json marks `behavior_unchecked` (on those a reward of 1 does not say
   the agent behaved: nothing deterministic covers it), and that the team runs it with `-a <their agent>`: Harbor's default
   agent is the oracle, so without `-a` no agent is tested, and `oracle` and `nop` are the controls (1 on every task, and 0).
+  The export's `controls/` holds three more, agents that use no model (`sai_controls:Abstain`, `:Echo` and `:CiteAll`, which cites a
+  window of the corpus's references): a task one of them passes is weak, and the team fixes it with the experts (references/exports.md says how to run them).
 - Export the holdout (`--split holdout --holdout`) only with the holdout owner's yes.
 
 ## 11. Hand off

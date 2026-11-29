@@ -172,10 +172,11 @@ BASE_URL = "http://models.example:8000/v1"
 
 def write_job(folder: Path, trials: list[dict], *, name: str = "synthetic-job", n_total: int | None = None,
               finished: bool = True, model: str = MODEL, base_url: str = BASE_URL, project: dict | None = None,
-              harbor: str = "0.27.0") -> Path:
+              harbor: str = "0.27.0", agent: str = "langgraph", options: dict | None = None) -> Path:
     """A Harbor job folder holding the trials the specs describe (each a dict: task, attempt, rewards, exception, tokens,
     turns, tool_calls, duration_s, atif, …; see write_trial). `project` is the agent's files (a relative path to its text) that
-    every trial holds as the copy Harbor's langgraph agent staged; a spec's own `project` replaces it."""
+    every trial holds as the copy Harbor's langgraph agent staged; a spec's own `project` replaces it. `options` are more keys of
+    the agent's entry in config.json (`kwargs`, `import_path`, `env` …)."""
     folder.mkdir(parents=True, exist_ok=True)
     total = len(trials) if n_total is None else n_total
     _write(folder / "result.json", {
@@ -183,7 +184,7 @@ def write_job(folder: Path, trials: list[dict], *, name: str = "synthetic-job", 
         "updated_at": iso(START + timedelta(hours=1)), "finished_at": iso(START + timedelta(hours=1)) if finished else None,
         "n_total_trials": total, "stats": {"n_completed_trials": len(trials), "n_errored_trials": 0, "evals": {}}})
     _write(folder / "config.json", {"schema_version": 1, "job_name": name, "n_attempts": 2,
-                                    "agents": [{"name": "langgraph", "model_name": model, "base_url": base_url}]})
+                                    "agents": [{"name": agent, "model_name": model, "base_url": base_url, **(options or {})}]})
     _write(folder / "lock.json", {"schema_version": 3, "harbor": {"version": harbor, "is_editable": False}, "trials": []})
     (folder / "job.log").write_text(f"the job log. {SECRET}\n", encoding="utf-8")
     for spec in trials:

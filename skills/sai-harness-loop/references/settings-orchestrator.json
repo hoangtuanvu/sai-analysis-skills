@@ -5,11 +5,14 @@
    "Bash(*sai-loop holdout*)",
    "Bash(*sai-loop rescope*)",
    "Bash(*sai-loop compare*--again*)",
+   "Bash(*sai-loop controls*--again*)",
    "Bash(*sai-loop final*--again*)",
    "Bash(*--approved*)",
    "Bash(*--by-judgement*)",
    "Bash(*--endpoint-cleared*)",
    "Bash(*--attempts-override*)",
+   "Bash(*--without-controls*)",
+   "Bash(*--controls-floor*)",
    "Bash(*--early*)"
   ]
  }

@@ -26,6 +26,7 @@ addopts = "--import-mode=importlib"
 markers = [
     "strict_ledger: the loop fixture registers no summary in the ledger for the test, which sees the gate as a person does",
     "strict_roles: the loop fixture gives no --by to the person's steps for the test, which sees the requirement as a person does",
+    "strict_controls: the loop fixture gives a compare no --without-controls for the test, which sees the controls' gate as a person does",
 ]
 
 [tool.coverage.run]

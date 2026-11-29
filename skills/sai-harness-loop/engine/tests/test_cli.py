@@ -10,7 +10,8 @@ from sai_loop import cli as cli_module
 
 from tests.helpers import cli
 
-COMMANDS = {"init", "verify-frozen", "card", "scan-diff", "compare", "log", "status", "accept", "holdout", "rescope", "summarize", "final", "traces", "brief"}
+COMMANDS = {"init", "verify-frozen", "card", "scan-diff", "compare", "log", "status", "accept", "holdout", "rescope", "summarize", "final", "traces", "brief",
+            "controls", "controls-env"}
 
 
 def test_the_parser_has_every_command_and_only_those():

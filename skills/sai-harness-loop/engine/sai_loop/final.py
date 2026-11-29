@@ -117,6 +117,17 @@ def markdown(record: dict, base: Summary, fin: Summary) -> str:
     return "\n\n".join("\n".join(section) for section in sections) + "\n"
 
 
+def _waived_keeps(run: Run, final_round: int) -> list[dict]:
+    """The rounds before the final agent's whose kept candidate rests on a compare made without the controls: round, candidate, the
+    reason and the role of the person who gave it. The final agent carries each of those changes."""
+    found = []
+    for number in range(final_round):
+        decision = run.decision(number) or {}
+        if decision.get("controls_waived"):
+            found.append({"round": number, "candidate": decision["candidate"], **decision["controls_waived"]})
+    return found
+
+
 def run_final(run: Run, baseline_path: Path, final_path: Path, *, again: str | None) -> dict:
     """Write the holdout report of the final agent against the baseline; the record, as final.json holds it."""
     rules = run.rules
@@ -154,7 +165,10 @@ def run_final(run: Run, baseline_path: Path, final_path: Path, *, again: str | N
     tasks = {task: {"baseline": comparison.baseline["per_task"].get(task, 0),
                     "final": comparison.candidate["per_task"].get(task, 0), "of": judged_tasks[task]}
              for task in sorted(judged_tasks)}
-    advisory = attempt_notes(run, base, fin) + _overlap_note(comparison.baseline, comparison.candidate) + notes
+    waived = _waived_keeps(run, read["final_round"])
+    advisory = (attempt_notes(run, base, fin) + _overlap_note(comparison.baseline, comparison.candidate) + notes
+                + [f"the final agent carries the change of round {item['round']} ({item['candidate']}), kept on a compare made "
+                   f"without the controls by {item['by']}: {item['reason']}" for item in waived])
     record = {
         "schema": SCHEMA, "n": previous["n"] + 1 if previous else 1, "at": now_iso(), "reason": reason, "split": "holdout",
         "holdout_read": read["n"], "final_round": read["final_round"], "baseline_tree_sha256": read["baseline_tree_sha256"],
@@ -166,7 +180,7 @@ def run_final(run: Run, baseline_path: Path, final_path: Path, *, again: str | N
                          "worse": sum(row["final"] < row["baseline"] for row in tasks.values()),
                          "same": sum(row["final"] == row["baseline"] for row in tasks.values())},
         "unjudged": {"tasks": comparison.unjudged["tasks"], "trials": {"baseline": sides["baseline"], "final": sides["candidate"]}},
-        "advisory": advisory}
+        "controls_waived": waived, "advisory": advisory}
     if previous is not None:                               # the earlier report is kept, numbered
         (run.root / FINAL_JSON).rename(run.root / f"final-{previous['n']}.json")
         if (run.root / FINAL_MD).exists():

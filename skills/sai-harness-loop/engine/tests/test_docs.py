@@ -17,7 +17,7 @@ from pathlib import Path
 import yaml
 from sai_loop import card as card_module
 from sai_loop import cli as cli_module
-from sai_loop import final, harbor, protect, rounds, rules, scan, summary, traces, workspace
+from sai_loop import controls, final, harbor, protect, rounds, rules, scan, summary, traces, workspace
 from sai_loop.compare import compare_summaries
 from sai_loop.frozen import LISTED
 from sai_loop.refusals import REFUSALS
@@ -68,13 +68,13 @@ def test_contracts_names_every_command_and_how_it_exits():
     sub = next(a for a in cli_module._parser()._actions if isinstance(a, argparse._SubParsersAction))
     rows = dict(re.findall(r"^\| `([\w-]+)` \| (.*) \|$", section(CONTRACTS, "## Exit codes"), re.MULTILINE))
     assert set(rows) == set(sub.choices)
-    for command in ("verify-frozen", "scan-diff", "compare"):
+    for command in ("verify-frozen", "scan-diff", "compare", "controls"):
         assert "1" in rows[command]
 
 
 def test_contracts_names_every_schema():
     schemas = {rules.SCHEMA, card_module.SCHEMA, scan.SCHEMA, rounds.DECISION_SCHEMA, rounds.HOLDOUT_SCHEMA, final.SCHEMA, traces.SCHEMA,
-               workspace.JOURNAL_SCHEMA, "sai-loop/summary/1", "sai-loop/compare/2", "sai-loop/suite/1"}
+               workspace.JOURNAL_SCHEMA, controls.SCHEMA, "sai-loop/summary/1", "sai-loop/compare/2", "sai-loop/suite/1"}
     assert not [name for name in schemas if f"`{name}`" not in CONTRACTS]
     assert set(re.findall(r"`(sai-loop/[a-z]+/\d)`", CONTRACTS)) == schemas
 
@@ -119,8 +119,8 @@ def test_contracts_says_the_rules_are_sealed_whole_and_rescope_is_the_one_way_to
     text = " ".join(section(CONTRACTS, "## rules.yaml").split())
     assert "frozen/rules.json" in text and "frozen/rules-history.jsonl" in text and "`rescope`" in text
     assert set(rules.SEALED) == {"schema", "created", "engine", "suite", "ethos", "agent", "tasks", "budget", "attempts",
-                                 "keep_split", "alpha", "gain_alpha", "min_judged_tasks", "change_scope", "surfaces",
-                                 "keep_rule"}
+                                 "keep_split", "alpha", "gain_alpha", "min_judged_tasks", "controls_floor", "change_scope",
+                                 "surfaces", "keep_rule"}
     assert all(f"`{name}`" in text for name in rules.SEALED)
     assert "by hand" in text and "never" in text
     assert "The exceptions are `change_scope`, `surfaces` and `gain_alpha`, which the person who owns the run changes with `rescope`" in text
@@ -205,7 +205,7 @@ def test_the_suite_example_lists_ids_the_engine_reads():
 
 
 def test_each_record_documents_the_fields_the_engine_writes(loop, run, tmp_path, monkeypatch):
-    drive(loop, run, tmp_path)
+    drive(loop, run, tmp_path)                                   # which records the controls before it compares
     assert loop("accept", run, "--round=0", "--candidate=A").code == 0
     assert loop("holdout", run, "--early", "writing the docs test").code == 0
     assert loop("rescope", run, "--lever", "tool=no", "--reason", "writing the docs test").code == 0
@@ -228,6 +228,7 @@ def test_each_record_documents_the_fields_the_engine_writes(loop, run, tmp_path,
         "## scan.json": set(read_json(folder / "candidates" / "A" / "scan.json")),
         "## compare-NAME.json": set(read_json(folder / "compare-A.json")),
         "## decision.json": set(read_json(folder / "decision.json")),
+        "## controls.json": set(read_json(run / "controls.json")),
         "## holdout.json": set(read_json(run / "holdout.json")),
         "### A holdout read": set(read_json(run / "holdout.json")["reads"][0]),
     }
@@ -276,6 +277,17 @@ def test_contracts_says_the_experimenters_settings_deny_the_tasks_folders_and_th
                  "`sai-loop accept`, `holdout` or `rescope` and before any command that carries a flag that stands for a person",
                  "`compare --again`", "each of those steps also needs `--by ROLE`", "which is recorded"):
         assert part in text, part
+
+
+def test_contracts_says_how_the_controls_code_is_checked_and_copied_and_what_a_runner_keeps_of_the_options():
+    text = " ".join(CONTRACTS.split())
+    for part in ("`sai-loop controls-env <run> --out DIR`", "the sha256 the **frozen** test split's suite.json names", "`module_sha256`",
+                 "`pool_sha256`", "mode 0700 and the files read-only", "`controls-code-changed`", "`controls-env-suite`",
+                 "`controls-env-out`", "`controls-options`", "`agent_kwargs` (the names of the agent's kwargs, sorted, never a value",
+                 "`import_path` (Harbor imports that class whatever the name says)", "reads each file once"):
+        assert part in text, part
+    exits = section(CONTRACTS, "## Exit codes")
+    assert "| `controls-env` | 0 the verified copy of the controls' code was made; 2 refused" in exits
 
 
 # the keep rule
@@ -335,6 +347,27 @@ def test_the_power_table_is_the_simulations_and_the_engine_reads_its_gain_column
     assert power.GAIN_KEPT == {attempts: round(row[3] / 100, 3) for attempts, row in rows.items()}
 
 
+def grid_rows():
+    """The grid of keep-rule.md by judged test tasks: the default rule's share kept for a real gain of 15 points at one to eight
+    attempts."""
+    found = re.findall(r"^\| (\d+) \| ((?:[\d.]+ % \| ){7}[\d.]+ %) \|$", section(KEEP_RULE, "## What a KEEP says"), re.MULTILINE)
+    return {int(tasks): tuple(float(cell.removesuffix(" %")) for cell in cells.split(" | ")) for tasks, cells in found}
+
+
+def test_the_grid_of_the_keep_rule_is_the_engines_own_and_the_engine_reads_it():
+    """init and status read the chance for the run's own judged test tasks and attempts: the 30-task table's default column above
+    for 30 tasks, and this grid (sai_loop/power.py's GRID, which the tests hold to its seeded simulation) for the other sizes."""
+    from sai_loop import power
+    rows = grid_rows()
+    assert tuple(rows) == power.GRID_TASKS
+    for tasks, shares in rows.items():
+        assert shares == tuple(float(f"{power.GRID[(tasks, attempts)] * 100:.1f}") for attempts in range(1, 9)), tasks
+    text = " ".join(section(KEEP_RULE, "## What a KEEP says").split())
+    for part in ("judged test tasks", "the tasks in the table's proportions", "more tasks can keep a real gain less often at many attempts",
+                 "no correction for how many there are", "simulates the others", "off the grid"):
+        assert part in text, part
+
+
 def test_what_the_keep_rule_says_of_its_table_is_what_the_table_says():
     rows = power_rows()
     text = " ".join(section(KEEP_RULE, "## What a KEEP says").split())
@@ -346,14 +379,14 @@ def test_what_the_keep_rule_says_of_its_table_is_what_the_table_says():
     for part in ("the gain test is what tells the first two apart", "conservative", "the same tasks", "the best case in four ways",
                  "the same on every task", "hypothesis that survived one measurement", "holdout"):
         assert part in text, part
-    assert "is the one `init` and `status` read" in text
+    assert "`init` and `status` read it for the run's own judged test tasks" in text
 
 
 def test_the_keep_rule_says_why_a_keep_needs_a_gain_and_how_much_the_test_can_show():
     from sai_loop.stats import fisher_less
     text = " ".join(section(KEEP_RULE, "## Why a KEEP needs a gain").split())
     for part in ("evidence of a gain", "`improvement_p`", "`gain_alpha`, 0.10 by default", "a tie in passes shows no gain",
-                 "`underpowered` note", "at one, two or three attempts"):
+                 "`underpowered` note", "judged test tasks and attempts", "at 30 tasks, at one, two or three attempts"):
         assert part.lower() in text.lower(), part
 
     def least(trials, base):
@@ -371,17 +404,30 @@ def test_the_keep_rule_says_what_it_does_not_catch_and_the_two_residuals_are_tru
     from sai_loop.stats import fisher_less, significant_drop
     text = " ".join(section(KEEP_RULE, "## What the rule does not catch").split())
     assert [(b, c) for b in range(5) for c in range(b) if significant_drop(c, 4, b, 4, 0.05)[1]] == [(4, 0)]
+    assert "a follow-up, not yet run by anything here" not in text
     for part in ("always abstains", "a baseline that fails every answerable task", "a degenerate-strategy control",
-                 "a follow-up, not yet run by anything here", "an agent that cites everything", "oracle and nop",
+                 "`sai-loop controls`", "GAMEABLE", "an agent that cites a handful of provisions", "oracle and nop",
                  "at four attempts only a task that goes from 4 of 4 to 0 of 4 blocks",
                  f"4 of 4 to 1 of 4 is p = {fisher_less(1, 4, 4, 4):.2g}", f"4 of 4 to 0 of 4 is p = {fisher_less(0, 4, 4, 4):.2g}",
                  "listed for the person"):
         assert part in text, part
 
 
+def test_the_keep_rule_reference_has_a_section_on_the_controls_and_the_engine_has_its_defaults():
+    assert (rules.DEFAULT_CONTROLS_FLOOR, rules.MAX_CONTROLS_FLOOR) == (0.10, 0.5)
+    text = " ".join(section(KEEP_RULE, "## The controls").split())
+    for part in ("oracle", "nop", "abstain", "echo", "cite-all", "`sai-loop controls`", "`controls.json`", "`controls_floor`",
+                 "10 %", "judged tasks", "as large a share as the baseline", "NO DECISION", "controls owed", "suite gameable",
+                 "`--without-controls`", "fix the eval with the experts", "start a new run", "never by editing", "unjudged",
+                 "one attempt", "does not catch"):
+        assert part in text, part
+    assert "`controls_floor` is 0.10" in " ".join(KEEP_RULE.split())
+
+
 def test_the_keep_rule_records_the_decisions_behind_the_gain_test_the_level_and_the_attempts():
     text = " ".join(section(KEEP_RULE, "## Decisions on record").split())
-    for part in ("2026-11-29, the gain", "The gain test is the default", "`improvement_p` below `gain_alpha` (0.10)",
+    for part in ("2026-11-29, the controls", "`sai-loop controls`", "`controls_floor`",
+                 "2026-11-29, the gain", "The gain test is the default", "`improvement_p` below `gain_alpha` (0.10)",
                  "`rescope` may change it", "1 turns the test off", "2026-11-29, the attempts", "`test` has four attempts by default",
                  "it had two", "`holdout` keeps three and `dev` one", "`underpowered` note", "2026-11-28, the drops", "Left open"):
         assert part in text, part

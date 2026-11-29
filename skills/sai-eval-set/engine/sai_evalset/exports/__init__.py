@@ -99,6 +99,7 @@ def export(ws: Workspace, *, fmt: str, split: str = "test", holdout: bool = Fals
             status = load_status(ws)             # vn.cites_in_force needs it; without one that check goes unscored
         except ValueError:
             status = None
+        corpus = load_corpus_map(ws)             # CiteAll's pool is made from it, and from the status table; neither is needed
     card(ws, today=ws.today)
     errors = json.loads((ws.root / CHECK_FILE).read_text(encoding="utf-8"))["errors"]
     if errors:
@@ -133,7 +134,7 @@ def export(ws: Workspace, *, fmt: str, split: str = "test", holdout: bool = Fals
             label=ws.data["label"], version=version, split=split, content_sha=content_sha, pack=pack, pack_impl=ws.pack,
             engine=__version__, as_of=plan.as_of.isoformat() if plan is not None and plan.as_of else None, status=status,
             lists=ws.lists(), evidence_tools=tuple(plan.evidence_tools) if plan is not None else (),
-            evidence_id_pattern=plan.evidence_id_pattern if plan is not None else None), prepared)
+            evidence_id_pattern=plan.evidence_id_pattern if plan is not None else None, corpus=corpus), prepared)
     else:
         files, skipped = rag_eval.write(cases, corpus=load_corpus_map(ws), pack=ws.pack)
     base = f"{RELEASE}/{version}"
