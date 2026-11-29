@@ -51,9 +51,9 @@ says the gate passed.
 
 `examples/deepagents-legal/` is a worked example for sai-harness-loop: a LangChain Deep Agents agent (agent folder with
 agent.yaml, tools.yaml, skills and middleware), a task environment with a legal world MCP server and planted problems,
-an ETHOS.md, and Harbor tasks to run the loop on. Offline commands show what the loop does. Live runs need a model
-endpoint and key: see the README inside for the commands to run Harbor, NeMo Compass and the full loop on your own
-infrastructure.
+an ETHOS.md, and Harbor tasks to run the loop on. Offline commands show what the loop does, and a live runner
+(`python -m live`, with the model key as one line in a git-ignored `.env`) runs its measuring on a real model. Live runs need
+a model endpoint and key: see the README inside for the commands to run Harbor and the keep rule on your own infrastructure.
 
 ## Your traces
 

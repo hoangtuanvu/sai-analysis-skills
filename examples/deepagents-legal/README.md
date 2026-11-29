@@ -6,10 +6,12 @@ is improved one change at a time, each change kept only if it does better on tas
 structure of NVIDIA's FreeCAD Deep Agents example (the NemoClaw community's `cae-freecad-agent-harness-optimization`):
 an agent folder that is all the loop changes, an ethos, a task environment, and Harbor to run and grade.
 
-> **Status: the offline part is built and tested; live runs are not done yet.** Live runs need a model endpoint and a key
-> (an OpenAI-compatible endpoint and its API key), and nothing here has been run against a model: the results are not
+> **Status: the offline part and the live runner are built and tested; no live run against a model has been made here.**
+> Live runs need a model endpoint and a key (an OpenAI-compatible endpoint and its API key), and the results are not
 > checked in. What runs without a key, offline, is everything between the model and the verifier: the corpus, the MCP
-> world, the harness, the agent folder, the task image and the artifact contract (`uv run pytest` below).
+> world, the harness, the agent folder, the task image, the artifact contract and the live runner, which an end-to-end
+> test drives through real Harbor and Docker against a scripted endpoint (`uv run pytest` below). To run the loop on a
+> real model, see "Run it live".
 
 Everything in it is made up: the laws are numbered 2099 or 2090, and no sentence of them is real law.
 
@@ -29,7 +31,9 @@ Read this before the first one.
   LangChain's tracing off for the run; `LEGAL_LANGSMITH=1` is the explicit opt-in.
 - **The key.** It reaches the model through `OPENAI_API_KEY` in your shell, which Harbor forwards to the container by name;
   never in `--ak`, in `model_kwargs` or in a URL's userinfo, because Harbor records a run's kwargs and `base_url` in
-  `config.json` beside the job. The harness refuses a credential in `model_kwargs` (a key or a header there, at any depth), in
+  `config.json` beside the job. (The live runner reads `NVIDIA_API_KEY` from its `.env` instead, and gives Harbor that under a
+  private name and a short environment of its own, so that no other key of yours, which Harbor would forward into the container too,
+  is in it.) The harness refuses a credential in `model_kwargs` (a key or a header there, at any depth), in
   `base_url`, or anywhere else in the run's `configurable` (`--ak configurable=...`), and names it without printing it. A
   name is a credential's when a word in it says so: `api_key`, `access_token`, `password`, `Authorization`,
   `Ocp-Apim-Subscription-Key`, `X-Gateway-Key`, `Cookie` and `X-Auth` are, and a count such as `max_tokens` is not one. Use a
@@ -42,7 +46,8 @@ Read this before the first one.
   trial). A variable that is not set stops the run with an error that names it, and a value with a line break is refused;
   neither error prints a value.
 - **The network.** `sai-evalset export` defaults to public network access for the agent: give `--agent-network allowlist
-  --allowed-host <the model endpoint's host>`, so that the container reaches its model and nothing else. Docker Desktop on
+  --allowed-host <the model endpoint's host>`, so that the container reaches its model and nothing else (`python -m live
+  prepare` does, with the host of `BASE_URL`). Docker Desktop on
   macOS cannot enforce Harbor's per-container network rules: use Colima, or know that the allowlist is not enforced there.
 - **`middleware.py` is code.** It runs in the agent's process, with the key in reach, and can rewrite the artifacts the
   verifier grades. Run only your own reviewed agent folder. A candidate from the loop gets a real key only after `scan-diff`
@@ -56,6 +61,8 @@ Read this before the first one.
 | [`agent/`](agent/agent.yaml) | The baseline agent, and the Harbor langgraph project the loop copies for each candidate: `agent.yaml`, `tools.yaml`, `skills/` and `middleware.py` are the levers; `graph.py` and `langgraph.json` are plumbing. |
 | [`environment/`](environment/Dockerfile) | The task environment: the build context that `sai-evalset export` copies into every task. `Dockerfile` bakes the pinned runtime, `world/` is the MCP server over the corpus, `harness/` builds the agent from the agent folder. |
 | [`mcp.toml`](mcp.toml) | The `[[environment.mcp_servers]]` entry that starts the world on stdio. |
+| [`src/live/`](src/live/cli.py) | The live runner: `python -m live prepare`, `controls`, `run`, `compare` and `status`. Standard library only. See "Run it live". |
+| [`.env.example`](.env.example) | The runner's one settings file: the model key on its first line, the rest optional. |
 | `tests/` | The offline tests, with their own `uv` project (`pyproject.toml`, `uv.lock`). |
 
 The agent folder is the only thing the loop edits. Its levers, and where each is read:
@@ -88,8 +95,9 @@ the world.
 
 ## The loop
 
-Nothing here runs the loop for you; these are its steps, with the commands the tools take. `<set>` is an eval set built
-with `sai-eval-set` (the [walkthrough](../legal-agent/walkthrough.md) builds one from this example's cases).
+These are the loop's steps, with the commands the tools take. The live runner ("Run it live") runs steps 1 to 3 and the
+keep rule of step 5 for you; the rest is yours, or your coding agent's (`skills/sai-harness-loop/`). `<set>` is an eval set
+built with `sai-eval-set` (the [walkthrough](../legal-agent/walkthrough.md) builds one from this example's cases).
 
 1. **Export the tasks.** One Harbor task per case, each with a deterministic verifier and this task environment:
 
@@ -184,7 +192,8 @@ The folder is `$SAI_ARTIFACTS_DIR`, `/logs/artifacts` by default.
 ## Run it offline
 
 The tests need [uv](https://docs.astral.sh/uv/) and Python 3.12; no key, no network beyond the package index (and
-Docker, for one test, which is skipped where it is absent). From this folder:
+Docker, for two tests, each skipped where it is absent: the image build, and the live runner's end-to-end test, which also
+needs Harbor). From this folder:
 
 ```bash
 uv run pytest -q                      # all of it, the Docker build included
@@ -199,8 +208,12 @@ a `middleware.py`, NeMo Relay); the harness's real model client against a script
 request it sends, the key it uses, chat completions and not the Responses API); the baseline agent folder loaded the way
 Harbor's runner loads it; the harness type-checks (mypy, configured in `environment/harness/pyproject.toml`, run by
 `tests/test_typing.py`) and each local package lists every package it imports; and the task image, built and asked for a
-provision with its network off. The first run of a process that has Relay on imports for several seconds (over 20 on a
-cold disk): a session fixture pays for the first Relay run's imports once, before the tests that use Relay.
+provision with its network off; and the live runner (`src/live/`): its settings file and what it refuses, the processes it
+starts and the environment each gets, `prepare` on the real engines, and `controls`, `run`, `compare` and `status` against a
+fake runner. The end-to-end test runs the whole of it through real Harbor and Docker Desktop, against a scripted endpoint on the
+host and a made-up key (`HARBOR_BIN=<harbor> uv run pytest tests/test_live_e2e.py`: ten minutes or so, the first run builds the
+image). The first run of a process that has Relay on imports for several seconds (over 20 on a cold disk): a session fixture
+pays for the first Relay run's imports once, before the tests that use Relay.
 
 One more check is for whoever wires the live run, and is not a test (Harbor is not a dependency here): with Harbor's
 `harbor/agents/installed/langgraph_runner.py` from a checkout or an install,
@@ -336,18 +349,86 @@ fixed seed (`tests/id_samples.py`), by the real engine; a test holds this table.
   `langchain-anthropic` lazily, which can add seconds to it.
 - The contract's own files (`final-answer.txt`, `tool-calls.jsonl`) are not stripped: they are what the verifier grades.
 
-## Live runs
+## Run it live
 
-What is left is what needs a model: a first Harbor run of the baseline on the exported tasks, Compass on its traces, and
-the loop's rounds. It needs an OpenAI-compatible endpoint with a tool-calling model, its key in `OPENAI_API_KEY`, and a
-Docker that can build the image (Docker Desktop built it in this example's test; as in NVIDIA's FreeCAD example, Docker
-Desktop on macOS cannot enforce Harbor's per-container network rules, and Colima can). Compass needs a model of its own,
-with structured output. Results are not checked in: when a run is done, its summaries and its kept agent belong beside
-this README.
+One setup line and plain commands run the loop's measuring on a real model. The runner is `src/live/` (standard library only);
+it reads one file, `.env` beside this README, which git ignores.
 
-One step is not wired yet: `sai-trace compass-input` reads Langfuse-style trace exports, and a Harbor trial leaves its
-trajectory as ATIF (and, with `LEGAL_RELAY=1`, Relay's ATOF and ATIF), so the trials' traces need to reach it in the form
-it reads.
+**Set up, once.** Copy the example file and put your key on its `NVIDIA_API_KEY=` line (the other settings, `MODEL`, `BASE_URL`,
+`CONCURRENCY`, `RUN_DIR` and `HARBOR_BIN`, are optional, and `.env.example` shows their defaults):
+
+```bash
+install -m 600 .env.example .env    # then edit it: NVIDIA_API_KEY=<your key from build.nvidia.com>
+```
+
+Use a scoped, budget-capped key, and read "Before you use your data" first: a run sends every prompt, tool result and reply to
+the endpoint. `install -m 600` makes the file private to you, as a key needs: a `.env` that holds a key and that others can read is
+refused, with the `chmod` to run. You need [uv](https://docs.astral.sh/uv/), Docker (Docker Desktop on macOS) and
+[Harbor](https://github.com/harbor-framework/harbor) (`uv tool install harbor==0.27.0`, the version this was run with; `HARBOR_BIN`
+in `.env` names it where it is not on `PATH`). The settings come from this file and from nothing else: a key exported in your shell is never
+used. `BASE_URL` has to be `https://`, or an address on this machine (`localhost`, `127.0.0.1`, `::1`, `host.docker.internal`):
+an `http://` URL to another machine would send your key in clear text, and is refused.
+
+**Run it**, from this folder (from anywhere else, add `--project examples/deepagents-legal` after `--frozen`):
+
+```bash
+uv run --frozen python -m live prepare                                # needs no key: the eval set, each split as Harbor tasks, a frozen run
+uv run --frozen python -m live controls                               # Harbor's oracle and nop on every task: they must score 1 and 0
+uv run --frozen python -m live run --arm baseline --split dev         # the agent under study on the dev tasks, 1 attempt each
+uv run --frozen python -m live run --arm baseline --split test        # and on the test tasks, 4 attempts each
+uv run --frozen python -m live status                                 # where the run is, and what it is owed
+uv run --frozen python -m live compare --candidate <run>/loop/round-0/candidates/tighter-search/agent
+```
+
+- `prepare` runs the commands of the [walkthrough](../legal-agent/walkthrough.md), exports the dev, test and holdout splits as
+  Harbor tasks with this example's world and MCP server and the host of `BASE_URL` as the agent's only network, and freezes them
+  with `sai-loop init`, with `agent/` and `ETHOS.md` as the baseline.
+- `controls` runs Harbor's oracle and nop on every task and has the engine summarize each job. A task the oracle cannot solve,
+  or that nop passes, is broken: the run is thrown away, not changed. Where the export ships agents that use no model
+  (`controls/`: Abstain, Echo, CiteAll) they run on test too, and a task one of them passes is named as weak. Where `sai-loop`
+  can record the five controls it shows the command, for you to take: recording is a person's step, so the runner takes it only
+  with `controls --by "<your role>"`.
+- `run` has Harbor's `langgraph` agent run an agent folder on a split's tasks (the attempts are the run's own, registered by
+  the engine) and the engine make and register the job's summary. `--agent` defaults to the agent under study, the highest
+  `round-N/agent`, and takes only a folder of the run: a candidate's runs with the key only after `sai-loop scan-diff` found it
+  clean, for the tree that is about to run, and `run` names the executable files it adds or changes, to be read before the key
+  goes to them (`middleware.py` runs in the agent's process, with the key in reach). A job is measured once under its name, `<arm>-<split>`: another measurement of the same agent is another
+  `--arm`, and a job stopped part-way (a closed laptop, a Ctrl-C) is continued with `run --arm <arm> --split <split> --resume`.
+- `compare` is `sai-loop compare` with the round and the two test summaries filled in: give it the candidate's folder, which
+  `sai-loop card` seeds, after `run --arm tighter-search --agent <that folder> --split test`; `--baseline` names the arm of the
+  agent under study (default `baseline`). The other steps (`card`, `scan-diff`, `accept`, `holdout`, `final`, and the people
+  who take them) are the skill's.
+
+A run's files go to `RUN_DIR`, by default `~/.cache/sai-analysis-skills/deepagents-legal/live`, outside the repository (the
+runner refuses a folder git would track): `eval-set/`, `loop/` (the `sai-loop` run), `jobs/` (Harbor's job folders: transcripts,
+so as private as the questions) and `summaries/`. `prepare` needs a new or empty folder, and makes it, and `jobs/` and `summaries/`,
+mode 700: the transcripts sit under them, and what keeps them from the other users of the machine is those folders, since Harbor
+uploads its own files into the container, where the agent is another user, and the tasks the export writes are read there in the
+same way: neither can be made private by mode. The runner offers
+to delete a folder only if it made it (a `.live-run` marker, or a sealed loop in it): never one that `RUN_DIR` merely names.
+
+**The key.** The runner holds it as a secret that prints as `***` and gives it to Harbor in its environment under a private name
+(`LIVE_MODEL_API_KEY`, which Harbor reads by name with `--api-key-name`), so that the agent's container gets one copy, as
+`OPENAI_API_KEY`. It is in no argument the runner starts and in no log line or file, and the runner scans the run's folder for it
+(as it is, URL-encoded and in base64) after each Harbor job: if it finds the key in a file it stops, names the file and tells you to
+rotate it. Harbor itself, though,
+starts each command in the container as `docker compose exec -e OPENAI_API_KEY=<key>`, so while a trial runs the key is readable
+from the process list (`ps`) of the machine: run on a machine only you use, and rotate the key after a run on a shared host. Harbor
+gets a short environment of its own, so that the other keys in your shell (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
+`LANGSMITH_API_KEY`, which Harbor would forward into the agent's container by name) are not there, and with its telemetry off.
+
+**What it costs.** A trial is one agent run on one task and makes several model calls: about 4 to 12 for this agent (a rough
+figure, not measured here; the `turns` of each trial in `summaries/<arm>-<split>.json` are its calls). The eval set has 14 dev,
+18 test and 8 holdout tasks, so one round with two candidates is the baseline on dev (14 trials) and on test (72: 18 tasks, 4
+attempts each) and each candidate on test (72 each), 230 trials, roughly 900 to 2,800 model calls; the holdout at the end adds
+48 trials. build.nvidia.com limits a key to about ten calls a minute, which is why `CONCURRENCY` defaults to 2, and at that rate
+a round takes hours. The controls call no model. Results are not checked in: a run's summaries and its kept agent stay in
+`RUN_DIR`, or beside this README, and out of the repository's history until their owner says.
+
+Compass is not wired yet: `sai-trace compass-input` reads Langfuse-style trace exports, and a Harbor trial leaves its trajectory
+as ATIF (and, with `LEGAL_RELAY=1`, Relay's ATOF and ATIF), so the trials' traces need to reach it in the form it reads. And
+Docker Desktop on macOS cannot enforce Harbor's per-container network rules (Colima can): the allowlist is the policy, not a
+proof, and `run` says so each time it starts on Docker Desktop.
 
 ## Notes
 

@@ -9,10 +9,22 @@ dependencies = [
     "legal-harness",
 ]
 
-# Only the tests live here: the project itself is not a package. The two local packages are the ones
-# environment/Dockerfile bakes into the task image, installed here in editable mode.
+# The live runner: `uv run --frozen --project examples/deepagents-legal python -m live <step>` (README, "Run it live").
+[project.scripts]
+live = "live.cli:main"
+
+# The project is a package for one reason, the live runner in src/live (standard library only). The tests, the agent folder
+# and the task environment are not part of it. The two local packages are the ones environment/Dockerfile bakes into the
+# task image, installed here in editable mode.
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "live"
+
 [tool.uv]
-package = false
+package = true
 
 [tool.uv.sources]
 legal-world = { path = "environment/world", editable = true }
@@ -29,6 +41,15 @@ dev = [
 build = [
     "uv-build>=0.12,<0.13",
 ]
+
+# `mypy` on the live runner (the tests run it: tests/test_typing.py), with the harness's own strictness.
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

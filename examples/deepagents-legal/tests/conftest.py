@@ -54,6 +54,16 @@ def no_inherited_relay_config(tmp_path, monkeypatch):
             monkeypatch.delenv(name)
 
 
+@pytest.fixture(autouse=True)
+def never_the_real_env_file(tmp_path, monkeypatch):
+    """The live runner reads examples/deepagents-legal/.env, which a developer may have filled with a real key: no test reads it.
+
+    LIVE_ENV_FILE names the file the runner reads (live.settings.default_env_file); here it names a file that is not there,
+    so a test that forgets to give its own gets "no settings file", never someone's key.
+    """
+    monkeypatch.setenv("LIVE_ENV_FILE", str(tmp_path / "no-such-settings-file.env"))
+
+
 @pytest.fixture
 def artifacts(tmp_path, monkeypatch):
     """Where a run writes final-answer.txt and tool-calls.jsonl: a temp dir, through $SAI_ARTIFACTS_DIR."""
