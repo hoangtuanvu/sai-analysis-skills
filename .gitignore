@@ -17,3 +17,9 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Local secrets for live runs (a model API key): never in git.
+.env
+*.env
+.env.*
+!.env.example
