@@ -5,7 +5,10 @@ Anyone on the team can change a skill or add one. Three rules hold for every cha
 1. **Synthetic data only.** No real trace, prompt, user message, name, address or ID goes into this repository: not in
    tests, examples, docs or commit messages, not even redacted. Build test traces in code, as
    `skills/sai-trace-review/engine/tests/traces.py` does, and keep made-up dates, laws and documents made up (the
-   eval-set example's laws are dated 2099).
+   eval-set example's laws are dated 2099). A test that needs a credential-shaped string (a masker's case: a Slack
+   webhook, an API key, a PEM header) writes it in two pieces, cut after the provider's prefix (`"sk-" "abc..."` in Python,
+   one `\u002d` escape in JSON), so that no file holds a literal a secret scanner matches: GitHub's push protection blocks
+   a push that does. `python scripts/check_provider_literals.py` finds one, and each suite runs it.
 2. **Public sources only.** A rule in the rulebook or a stack in the catalog cites public pages, and says no more than
    they do.
 3. **Tests first.** Write the test that fails, watch it fail for the right reason, then make it pass. That holds for a

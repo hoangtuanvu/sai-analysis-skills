@@ -165,6 +165,8 @@ examples/
   make_examples.py  how they were made
   legal-agent/      a made-up legal agent's exports, questions, inputs and drafts, and a walkthrough for sai-eval-set
   deepagents-legal/ a LangChain Deep Agents legal assistant with environment and Harbor tasks for sai-harness-loop
+scripts/
+  check_provider_literals.py  finds a credential-shaped literal that a secret scanner would match; each suite's tests run it
 ```
 
 ## Contributing
@@ -224,8 +226,8 @@ and adding a skill.
 - `sai-eval-set` engine suite passes; the legal-agent example runs end to end to a passed gate. Verified with fresh
   agents on three scenarios: multi-turn sets to passed gates, label-themselves requests (refused, sheets issued), and
   users' questions "exactly as typed" (clean ones kept, rest rewritten and named).
-- `sai-harness-loop` engine suite (16 commands; 1421 passed, 97% coverage) and the deepagents-legal example's suite
-  (1078 passed, a Docker build and real Harbor runs: the five controls and a baseline) pass. The keep rule's power is measured by a seeded simulation in
+- `sai-harness-loop` engine suite (16 commands; 1423 passed, 97% coverage) and the deepagents-legal example's suite
+  (1080 passed, a Docker build and real Harbor runs: the five controls and a baseline) pass. The keep rule's power is measured by a seeded simulation in
   skills/sai-harness-loop/references/keep-rule.md (30 judged test tasks at four attempts: a real +15 point gain kept 88% of
   the time, a null change 5%; 10 tasks at four: 44%), which `init` and `status` run for the run's own judged tasks and
   attempts. No live model run yet: the loop's commands are written out, and a live run needs a model endpoint and key.

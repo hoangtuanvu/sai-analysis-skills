@@ -36,7 +36,7 @@ def adversarial_trace() -> dict:
         "client_secret": "CLIENTSEC-abcdefgh12345678", "refresh_token": "REFRESHTOK-abcdefgh1234",
         "url": "https://files.example.test/doc.pdf?token=URLTOKEN1234567890",
         "hdr": "x-api-key: XAPIKEY1234567890abcd", "auth": "Authorization: Token AUTHTOK1234567890abcd",
-        "hf": "hf_HFTOKENabcdefghijklmnopqrstuvwxyz0123", "gl": "glpat-GLPATabcdefghij0123456789",
+        "hf": "hf_" "HFTOKENabcdefghijklmnopqrstuvwxyz0123", "gl": "glpat-" "GLPATabcdefghij0123456789",
         "env": "export PASSWORD=ENVPASSWORD1234",
         "db": "postgres://admin:Pa$$w0rd!DBPASS@db.internal.example.test:5432/app", "deep": deep}, ensure_ascii=False)
     system = (f"You help {UID} (session {SID}). Call them on (+84) 912 345 678 or (024) 3825 1234 or "

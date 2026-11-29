@@ -197,25 +197,25 @@ def test_an_id_account_or_card_number_is_found(text, number):
 
 # ---- credentials ------------------------------------------------------------------------------------------------------
 
-PAT = "github_pat_11ABCDEFG0abcdefghij_klmnopqrstuvwxyz0123456789abcdefgh"
-JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk"
+PAT = "github_pat_" "11ABCDEFG0abcdefghij_klmnopqrstuvwxyz0123456789abcdefgh"
+JWT = "eyJhbGciOiJIUzI1NiJ9." "eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk"
 PG = "postgres://admin:Pa$$w0rd!DBPASS@db.internal.example.test:5432/app"
 AMZ = "0123456789abcdef0123456789abcdef"
 # (text, the secret that must be masked, what must stay)
 SECRETS = [
-    ("key sk-abcdefghijklmnopqrstuvwx", "sk-abcdefghijklmnopqrstuvwx", "key "),
-    ("key sk-proj-abcdefghijklmnopqrstuvwx", "sk-proj-abcdefghijklmnopqrstuvwx", "key "),
-    ("key sk_live_abcdefghijklmnopqrstuvwx", "sk_live_abcdefghijklmnopqrstuvwx", "key "),
-    ("key nvapi-abcdefghijklmnopqrstuvwx", "nvapi-abcdefghijklmnopqrstuvwx", "key "),
-    ("hf_abcdefghijklmnopqrstuvwxyz0123456789", "hf_abcdefghijklmnopqrstuvwxyz0123456789", ""),
-    ("glpat-abcdefghij0123456789", "glpat-abcdefghij0123456789", ""),
-    ("t ghp_abcdefghijklmnopqrstuvwxyz0123456789", "ghp_abcdefghijklmnopqrstuvwxyz0123456789", "t "),
-    ("t gho_abcdefghijklmnopqrstuvwxyz0123456789", "gho_abcdefghijklmnopqrstuvwxyz0123456789", "t "),
+    ("key sk-" "abcdefghijklmnopqrstuvwx", "sk-" "abcdefghijklmnopqrstuvwx", "key "),
+    ("key sk-" "proj-abcdefghijklmnopqrstuvwx", "sk-" "proj-abcdefghijklmnopqrstuvwx", "key "),
+    ("key sk_live_" "abcdefghijklmnopqrstuvwx", "sk_live_" "abcdefghijklmnopqrstuvwx", "key "),
+    ("key nvapi-" "abcdefghijklmnopqrstuvwx", "nvapi-" "abcdefghijklmnopqrstuvwx", "key "),
+    ("hf_" "abcdefghijklmnopqrstuvwxyz0123456789", "hf_" "abcdefghijklmnopqrstuvwxyz0123456789", ""),
+    ("glpat-" "abcdefghij0123456789", "glpat-" "abcdefghij0123456789", ""),
+    ("t ghp_" "abcdefghijklmnopqrstuvwxyz0123456789", "ghp_" "abcdefghijklmnopqrstuvwxyz0123456789", "t "),
+    ("t gho_" "abcdefghijklmnopqrstuvwxyz0123456789", "gho_" "abcdefghijklmnopqrstuvwxyz0123456789", "t "),
     (PAT, PAT, ""),
-    ("slack xoxb-1234567890-abcdefghij", "xoxb-1234567890-abcdefghij", "slack "),
-    ("aws AKIAABCDEFGHIJKLMNOP", "AKIAABCDEFGHIJKLMNOP", "aws "),
-    ("aws ASIAABCDEFGHIJKLMNOP", "ASIAABCDEFGHIJKLMNOP", "aws "),
-    ("g AIzaSyA-abcdefghijklmnopqrstuvwxyz01234", "AIzaSyA-abcdefghijklmnopqrstuvwxyz01234", "g "),
+    ("slack xoxb-" "1234567890-abcdefghij", "xoxb-" "1234567890-abcdefghij", "slack "),
+    ("aws AKIA" "ABCDEFGHIJKLMNOP", "AKIA" "ABCDEFGHIJKLMNOP", "aws "),
+    ("aws ASIA" "ABCDEFGHIJKLMNOP", "ASIA" "ABCDEFGHIJKLMNOP", "aws "),
+    ("g AIza" "SyA-abcdefghijklmnopqrstuvwxyz01234", "AIza" "SyA-abcdefghijklmnopqrstuvwxyz01234", "g "),
     (f"jwt {JWT}", JWT, "jwt "),
     ("Authorization: Bearer abcdef1234567890abcd", "abcdef1234567890abcd", "Authorization"),
     ("Authorization: Token AUTHTOK1234567890abcd", "AUTHTOK1234567890abcd", "Authorization"),
@@ -233,16 +233,16 @@ SECRETS = [
     ("export PASSWORD=ENVPASSWORD1234", "ENVPASSWORD1234", "export PASSWORD="),
     ("DB_PASSWORD=ENVPASSWORD1234 next", "ENVPASSWORD1234", "DB_PASSWORD="),
     ("NGC_KEY=Y2JhMXh6MnRqcGo4dTBxNnNhYjFhOGRxZmw6YWJjZGVm", "Y2JhMXh6MnRqcGo4dTBxNnNhYjFhOGRxZmw6YWJjZGVm", "NGC_KEY="),
-    ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+    ("AWS_SECRET_ACCESS_KEY=" "wJalrXUtnFEMI/K7MDENG/" "bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI/K7MDENG/" "bPxRfiCYEXAMPLEKEY",
      "AWS_SECRET_ACCESS_KEY="),
     ('{"access_token": "ACCESSTOK-abcdefgh12345678"}', "ACCESSTOK-abcdefgh12345678", '{"access_token": "'),
     ('{"client_secret": "CLIENTSEC-abcdefgh12345678"}', "CLIENTSEC-abcdefgh12345678", '"client_secret"'),
     ("refresh_token: REFRESHTOK-abcdefgh1234", "REFRESHTOK-abcdefgh1234", "refresh_token: "),
     ("password: hunter2hunter2", "hunter2hunter2", "password: "), ("password = 'hunter2'", "hunter2", "password = "),
     ('OPENAI_API_KEY="sk-notthefullformat123"', "sk-notthefullformat123", "OPENAI_API_KEY="),
-    ("-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----",
+    ("-----BEGIN OPENSSH PRIVATE " "KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----",
      "b3BlbnNzaC1rZXktdjEAAAAA", ""),
-    ("note -----BEGIN PRIVATE KEY-----\nQUJDREVGR0g", "QUJDREVGR0g", "note "),
+    ("note -----BEGIN PRIVATE " "KEY-----\nQUJDREVGR0g", "QUJDREVGR0g", "note "),
     # a pair inside the quoted value of another key, and a key that follows a bare value: found as the keys they are
     ('"env": "export PASSWORD=ENVPASSWORD1234"', "ENVPASSWORD1234", "export PASSWORD="),
     ('text = "set refresh_token: abcdefgh12345678 now"', "abcdefgh12345678", "refresh_token: "),
@@ -459,7 +459,7 @@ def test_a_numeric_field_is_known_by_its_words(key, expected):
 
 # ---- a private key split across strings -------------------------------------------------------------------------------
 
-BEGIN, END = "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----"
+BEGIN, END = "-----BEGIN RSA PRIVATE " "KEY-----", "-----END RSA PRIVATE KEY-----"
 
 
 def test_a_private_key_split_across_the_strings_of_a_value_is_found_by_place():

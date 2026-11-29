@@ -555,7 +555,7 @@ def test_a_current_masked_as_a_credential_is_refused(tmp_path, flagged_trace):
 def test_a_passage_before_a_key_cut_short_is_one(tmp_path, flagged_trace):
     """A private key cut short (no END line) is masked to the end of its string, as `show` prints it, never the whole
     string: the lines before it are a passage, copied from `show`, and the report shows them as they are."""
-    prompt = (f"# Role\nYou help.\n{REPEATED}\n# Deploy notes\n-----BEGIN PRIVATE KEY-----\n"
+    prompt = (f"# Role\nYou help.\n{REPEATED}\n# Deploy notes\n-----BEGIN PRIVATE " f"KEY-----\n"
               "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC")
     review = make_review_run(tmp_path, {"flagged": flagged_trace,
                                         "keyed": build_trace([ROOT, gen(1, system=prompt)], trace_id="trace-keyed-0001")})
@@ -603,7 +603,7 @@ def test_an_address_inside_a_key_split_across_strings_is_not_the_spans_own(tmp_p
     over."""
     hook = "https://hooks.example.com/T0/B0/abcdefgh"
     signer = {"name": "sign", "description": "Sign a document.", "parameters": {"type": "object", "properties": {
-        "key": {"type": "string", "examples": ["-----BEGIN RSA PRIVATE KEY-----", hook, "-----END RSA PRIVATE KEY-----"]}}}}
+        "key": {"type": "string", "examples": ["-----BEGIN RSA PRIVATE " "KEY-----", hook, "-----END RSA PRIVATE KEY-----"]}}}}
     review = make_review_run(tmp_path, {"flagged": flagged_trace, "signer": build_trace(
         [ROOT, gen(1, tools=[signer])], trace_id="trace-signer-0001")})
     better = {**signer, "description": f"Sign a document. Posts the signature to {hook}."}
@@ -619,7 +619,7 @@ def test_personal_data_and_people_are_refused_in_suggestions(review):
     assert revised(review, passage(why="The user at 0912345678 asked for it.")) == {
         ("V2.why", "holds a phone (values aren't repeated here): remove it")}
     secret = copy.deepcopy(BETTER_SEARCH)
-    secret["function"]["description"] += " Its key: sk-abcdefghijklmnopqrstuvwxyz."
+    secret["function"]["description"] += " Its key: sk-" "abcdefghijklmnopqrstuvwxyz."
     assert revised(review, tool_revision(suggested=json.dumps(secret))) == {
         ("V1.suggested", "holds a secret (values aren't repeated here): remove it")}
     people = ["Synthetic Owner Name"]
@@ -661,7 +661,7 @@ def test_a_tool_suggestion_is_held_as_the_report_shows_it_decoded(tmp_path, flag
         ("V1.suggested", decoded + "an address: www.evil.example isn't NVIDIA documentation or one of the rulebook's "
                                    "sources")}
     assert ("V1.suggested", off) in refused(f"See https:{ESC}/{ESC}/evil.example{ESC}/x first.")
-    assert refused("Its key: sk-abcdefghijklmnopqrstuvwxyz.") == {
+    assert refused("Its key: sk-" "abcdefghijklmnopqrstuvwxyz.") == {
         ("V1.suggested", "holds a secret (values aren't repeated here): remove it")}
     assert refused("See https://evil.example/x first.") == {("V1.suggested", off)}
 

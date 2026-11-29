@@ -148,7 +148,7 @@ def test_a_yaml_error_names_the_file_and_the_line_and_never_the_text_on_it(tmp_p
     import traceback
 
     path = write_agent(tmp_path)
-    (path / "agent.yaml").write_text("name: x\nsystem_prompt: 'sk-live-0123456789abcdef\n  : [unclosed\n", encoding="utf-8")
+    (path / "agent.yaml").write_text("name: x\nsystem_prompt: 'sk-" "live-0123456789abcdef\n  : [unclosed\n", encoding="utf-8")
     with pytest.raises(AgentFolderError) as refused:
         load_agent_folder(path)
     message = str(refused.value)

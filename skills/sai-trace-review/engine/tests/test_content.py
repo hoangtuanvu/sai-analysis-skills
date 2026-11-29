@@ -91,10 +91,10 @@ def test_prompt_anatomy():
 
 
 def test_mask_and_scan():
-    text = ("Write to person@example.com or call +84 912 345 678 / 0912345678. Key sk-abcdefghijklmnopqrstuvwx. "
+    text = ("Write to person@example.com or call +84 912 345 678 / 0912345678. Key sk-" "abcdefghijklmnopqrstuvwx. "
             "Request 50338312-131f-44fa-9b5a-123456789012 done.")
     masked = mask(text)
-    for secret in ("person@example.com", "+84 912 345 678", "0912345678", "sk-abcdefghijklmnopqrstuvwx"):
+    for secret in ("person@example.com", "+84 912 345 678", "0912345678", "sk-" "abcdefghijklmnopqrstuvwx"):
         assert secret not in masked
     assert "<email>" in masked and "<phone>" in masked and "<secret>" in masked
     assert "50338312-131f-44fa-9b5a-123456789012" in masked

@@ -145,7 +145,7 @@ def test_a_middleware_py_that_is_wrong_stops_the_run_with_its_name(tmp_path, sou
         load_middleware(folder)
 
 
-SECRET = "sk-live-0123456789abcdef"
+SECRET = "sk-" "live-0123456789abcdef"
 
 
 @pytest.mark.parametrize(

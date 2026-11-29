@@ -105,7 +105,7 @@ SECRETS = {
     "slack": "xoxb-" + "1234567890-abcdefghij",
     "aws": "AKIA" + "ABCDEFGHIJKLMNOP",
     "jwt": JWT,
-    "private key": "-----BEGIN PRIVATE KEY-----\nMIIBVgIBADANBgkq\n-----END PRIVATE KEY-----",
+    "private key": "-----BEGIN PRIVATE " "KEY-----\nMIIBVgIBADANBgkq\n-----END PRIVATE KEY-----",
     "url userinfo": "postgres://admin:Pa55word1234@db.example.test:5432/app",
     "query token": "https://files.example.test/doc.pdf?token=URLTOKEN1234567890",
     "query key": "https://api.example.test/v1?x=1&key=abcd1234efgh5678",

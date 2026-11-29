@@ -6,7 +6,12 @@ fixtures/mask/structured.json holds the same for structured values: what must no
 and what must still. `show` masks the dumped JSON text, where a credential's key and its value are one string to the
 key/value shape; privacy.mask_value, which masks a value string by string for the text a revision replaces, is held to
 hide at least as much. Its bare-string cases (a value that is one string, as `show` is given a string field) are
-deliberately stricter than `show`: see test_structured_cases_hold_for_the_engines_masking_of_the_dump."""
+deliberately stricter than `show`: see test_structured_cases_hold_for_the_engines_masking_of_the_dump.
+
+No file here holds a provider-shaped credential whole, so that GitHub's push protection has nothing to block
+(scripts/check_provider_literals.py holds the repository to it, and tests/test_no_provider_literals.py runs it): the
+fixtures write one character of a prefix as a JSON escape (`sk\\u002d...`, `-----BEGIN RSA PRIVATE\\u0020KEY-----`), which
+json.loads reads back as the same text, and this file writes a PEM header as two adjacent literals."""
 
 import json
 from collections.abc import Callable
@@ -54,14 +59,14 @@ def test_mask_hides_a_private_keys_whole_block():
     masked string by string. A key with no END line after it is cut short, and the rest of the text is masked."""
     from sai_evalset.privacy import mask_value
 
-    key = "-----BEGIN RSA PRIVATE KEY-----\n" + "\n".join(KEY_BODY) + "\n-----END RSA PRIVATE KEY-----"
+    key = "-----BEGIN RSA PRIVATE " "KEY-----\n" + "\n".join(KEY_BODY) + "\n-----END RSA PRIVATE KEY-----"
     assert mask(f"The key:\n{key}\nThe rest.") == "The key:\n<secret>\nThe rest."
     assert mask(key.replace("\n", "\r\n")) == "<secret>"
     assert mask(f"two: {key} and {key}") == "two: <secret> and <secret>"
     shown = mask(json.dumps({"private_key": key, "note": "kept"}, ensure_ascii=False, indent=1))
     assert not any(line in shown for line in KEY_BODY) and "END RSA" not in shown and '"note": "kept"' in shown
     assert mask_value({"private_key": key, "note": "kept"}) == {"private_key": "<secret>", "note": "kept"}
-    assert mask("Cut short: -----BEGIN PRIVATE KEY-----\n" + KEY_BODY[0]) == "Cut short: <secret>"
+    assert mask("Cut short: -----BEGIN PRIVATE " "KEY-----\n" + KEY_BODY[0]) == "Cut short: <secret>"
 
 
 def test_a_private_key_split_across_strings_is_masked_as_one_block():
@@ -71,7 +76,7 @@ def test_a_private_key_split_across_strings_is_masked_as_one_block():
     less. What stands outside the block still shows."""
     from sai_evalset.privacy import mask_value, shown
 
-    begin, end = "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----"
+    begin, end = "-----BEGIN RSA PRIVATE " "KEY-----", "-----END RSA PRIVATE KEY-----"
     for value in ({"name": "sign", "examples": [begin, *KEY_BODY, end], "note": "kept"},
                   {"name": "sign", "x-begin": begin, "x-body": KEY_BODY[0], "x-more": KEY_BODY[1], "x-end": end,
                    "note": "kept"},
@@ -87,19 +92,19 @@ def test_a_private_key_cut_short_ends_with_its_string():
     nor the string before the key is masked whole."""
     from sai_evalset.privacy import hidden_by_the_dump, mask_value, shown
 
-    cut = "Rule one.\nRule one.\n-----BEGIN PRIVATE KEY-----\n" + KEY_BODY[0]
+    cut = "Rule one.\nRule one.\n-----BEGIN PRIVATE " "KEY-----\n" + KEY_BODY[0]
     assert mask(cut) == "Rule one.\nRule one.\n<secret>"
     assert not hidden_by_the_dump(cut) and mask_value(cut) == "Rule one.\nRule one.\n<secret>"
     assert shown({"prompt": cut, "note": "kept"}) == '{\n "prompt": "Rule one.\\nRule one.\\n<secret>",\n "note": "kept"\n}'
     assert mask_value({"prompt": cut, "note": "kept"}) == {"prompt": "Rule one.\nRule one.\n<secret>", "note": "kept"}
     # In a text that isn't JSON, the key runs to the end, past any escape, and up to a quote the text holds after it.
-    assert mask('-----BEGIN PRIVATE KEY-----\nAB\\"CD') == "<secret>"
-    assert mask('-----BEGIN PRIVATE KEY-----\nABCD" and on') == '<secret>" and on'
+    assert mask('-----BEGIN PRIVATE ' 'KEY-----\nAB\\"CD') == "<secret>"
+    assert mask('-----BEGIN PRIVATE ' 'KEY-----\nABCD" and on') == '<secret>" and on'
 
 
 def test_an_openpgp_private_key_block_is_masked_whole():
     """An OpenPGP private key's armor is masked as a PEM key is, its BEGIN line through its END line."""
-    block = "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\n" + "\n".join(KEY_BODY) + "\n-----END PGP PRIVATE KEY BLOCK-----"
+    block = "-----BEGIN PGP PRIVATE " "KEY BLOCK-----\n\n" + "\n".join(KEY_BODY) + "\n-----END PGP PRIVATE KEY BLOCK-----"
     assert mask(f"The key:\n{block}\nThe rest.") == "The key:\n<secret>\nThe rest."
     assert mask("-----BEGIN PGP PUBLIC KEY BLOCK-----\nkept") == "-----BEGIN PGP PUBLIC KEY BLOCK-----\nkept"
 

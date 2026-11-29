@@ -21,7 +21,7 @@ from live.repo import Repo
 from live.secret import Secret
 from live.settings import DEFAULT_BASE_URL, DEFAULT_MODEL, Settings
 
-KEY = "nvapi-TEST-not-a-real-key-0123456789abcdef"
+KEY = "nvapi-" "TEST-not-a-real-key-0123456789abcdef"
 UV = "/fake/bin/uv"
 HARBOR = "/fake/bin/harbor"
 

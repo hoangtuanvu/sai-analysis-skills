@@ -28,7 +28,7 @@ from live.settings import (
     require_key,
 )
 
-KEY = "nvapi-TEST-not-a-real-key-0123456789abcdef"
+KEY = "nvapi-" "TEST-not-a-real-key-0123456789abcdef"
 REPO = data.EXAMPLE.parents[1]
 
 
@@ -265,7 +265,7 @@ def test_a_secret_is_not_pickled_and_redacts_itself_from_text():
 
 
 def test_the_key_comes_from_the_file_only_never_from_the_shell(tmp_path, monkeypatch):
-    monkeypatch.setenv(KEY_NAME, "nvapi-from-the-shell-0123456789")
+    monkeypatch.setenv(KEY_NAME, "nvapi-" "from-the-shell-0123456789")
     settings = load_settings(env_file(tmp_path, "CONCURRENCY=3\n"), home=tmp_path)
     assert settings.api_key is None
 

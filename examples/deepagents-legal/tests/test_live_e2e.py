@@ -33,7 +33,7 @@ from scripted_endpoint import ScriptedEndpoint
 
 pytestmark = pytest.mark.docker
 
-DUMMY_KEY = "nvapi-DUMMY-not-a-real-key-for-the-end-to-end-test-0123456789"
+DUMMY_KEY = "nvapi-" "DUMMY-not-a-real-key-for-the-end-to-end-test-0123456789"
 REPO = data.EXAMPLE.parents[1]
 # LIVE_E2E_COMPARE=1 adds the keep rule's gate on the controls to the run: the baseline on the test split (72 more trials, ten minutes
 # or so), then a compare before the five controls are recorded (NO DECISION: controls owed) and one after (a verdict). The gate itself
@@ -76,7 +76,7 @@ def files_with(root: Path, needle: bytes) -> list[Path]:
     return [Path(folder, name) for folder, _, names in os.walk(root) for name in names if needle in Path(folder, name).read_bytes()]
 
 
-PLANTED = {"ANTHROPIC_API_KEY": "sk-ant-planted-in-env-local", "LANGSMITH_API_KEY": "ls-planted-in-env-local", "LANGSMITH_TRACING": "true"}
+PLANTED = {"ANTHROPIC_API_KEY": "sk-" "ant-planted-in-env-local", "LANGSMITH_API_KEY": "ls-planted-in-env-local", "LANGSMITH_TRACING": "true"}
 
 
 class Sampler(threading.Thread):

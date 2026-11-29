@@ -122,7 +122,7 @@ def test_a_credential_beside_its_key_is_left_out_with_its_key(tmp_path, flagged_
 # a private key, a header and an address of the customer's own. Synthetic: the key's body is base64 of plain words.
 KEY_BODY = ("U3ludGhldGljIGtleSBib2R5LCBsaW5lIG9uZS4gTm90IGEgcmVhbCBrZXku",
             "U3ludGhldGljIGtleSBib2R5LCBsaW5lIHR3by4gTm90IGEgcmVhbCBrZXku")
-PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(KEY_BODY) + "\n-----END PRIVATE KEY-----\n"
+PRIVATE_KEY = "-----BEGIN PRIVATE " "KEY-----\n" + "\n".join(KEY_BODY) + "\n-----END PRIVATE KEY-----\n"
 HEADER_TOKEN = "abcdefghijklmnopqrstuvwx"
 INTERNAL = "https://internal.example/api"
 LEAKY = {"name": "notify", "description": "Post a note to the team.",
@@ -152,7 +152,7 @@ def test_a_tool_revision_shows_only_the_name_description_and_parameters(tmp_path
     assert lines(article(page, "V1"), "add") == [' "description": "Post a short note to the team. Takes text, the note.",']
 
 
-BEGIN, END = "-----BEGIN RSA PRIVATE KEY-----", "-----END RSA PRIVATE KEY-----"
+BEGIN, END = "-----BEGIN RSA PRIVATE " "KEY-----", "-----END RSA PRIVATE KEY-----"
 
 
 def signer(key: dict) -> dict:
@@ -188,8 +188,8 @@ def test_a_private_key_split_across_strings_never_reaches_the_report(tmp_path, f
 
 # Credentials a parameter schema may hold inside what a revision changes: in a description, a default, an enum and
 # examples, and a credential's own schema values (a password's default). Synthetic.
-INSIDE = {"desc": "sk-abcdefghijklmnopqrstuvwxyz012345", "default": "abcdefghijklmnopqrstuvwxyz0123",
-          "enum": "nvapi-abcdefghijklmnopqrstuvwxyz", "example": "plain-credential-value-77",
+INSIDE = {"desc": "sk-" "abcdefghijklmnopqrstuvwxyz012345", "default": "abcdefghijklmnopqrstuvwxyz0123",
+          "enum": "nvapi-" "abcdefghijklmnopqrstuvwxyz", "example": "plain-credential-value-77",
           "basic": "dXNlcjpwYXNzd29yZA==", "email": "jane.roe@example.com", "password": "correct-horse-battery-staple"}
 CALL_API = {"name": "call_api", "description": f"Call the API with key {INSIDE['desc']}, or mail {INSIDE['email']}.",
             "parameters": {"type": "object", "properties": {

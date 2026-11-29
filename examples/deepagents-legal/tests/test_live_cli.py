@@ -16,7 +16,7 @@ import pytest
 
 import legal_agent_data as data
 
-KEY = "nvapi-TEST-not-a-real-key-0123456789abcdef"
+KEY = "nvapi-" "TEST-not-a-real-key-0123456789abcdef"
 STEPS = ("prepare", "controls", "run", "compare", "status")
 
 

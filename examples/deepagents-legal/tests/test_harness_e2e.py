@@ -344,7 +344,7 @@ def test_an_error_making_the_model_names_the_fields_and_never_prints_the_values_
 
     def factory(name, **kwargs):
         try:
-            Settings(timeout="sk-live-0123456789abcdef")
+            Settings(timeout="sk-" "live-0123456789abcdef")
         except ValidationError as error:
             raise error  # what a client library does with a value it cannot take
 
@@ -352,14 +352,14 @@ def test_an_error_making_the_model_names_the_fields_and_never_prints_the_values_
         hr.run(write_agent(tmp_path), None, factory=factory)
     message = str(raised.value)
     assert "openai:fake-model" in message and "ValidationError" in message and "timeout" in message
-    assert "sk-live-0123456789abcdef" not in message
+    assert "sk-" "live-0123456789abcdef" not in message
     assert raised.value.__cause__ is None
-    assert "sk-live-0123456789abcdef" not in "".join(traceback.format_exception(raised.value))
+    assert "sk-" "live-0123456789abcdef" not in "".join(traceback.format_exception(raised.value))
 
 
 def test_any_other_error_making_the_model_is_named_by_its_type_alone(tmp_path, artifacts):
     def factory(name, **kwargs):
-        raise ValueError("bad value: sk-live-0123456789abcdef")
+        raise ValueError("bad value: sk-" "live-0123456789abcdef")
 
     with pytest.raises(HarnessError) as raised:
         hr.run(write_agent(tmp_path), None, factory=factory)

@@ -15,7 +15,7 @@ import pytest
 from live import commands
 from live.secret import Secret
 
-KEY = "nvapi-TEST-not-a-real-key-0123456789abcdef"
+KEY = "nvapi-" "TEST-not-a-real-key-0123456789abcdef"
 UV = "/opt/bin/uv"
 EVALSET = Path("/repo/skills/sai-eval-set/engine")
 LOOP = Path("/repo/skills/sai-harness-loop/engine")
@@ -103,7 +103,7 @@ def test_a_stopped_job_is_continued_by_harbors_own_resume_which_needs_no_model_a
 CALLERS = {
     "PATH": "/bin:/usr/bin", "HOME": "/h", "USER": "u", "LANG": "en_US.UTF-8", "TMPDIR": "/t", "DOCKER_HOST": "unix:///d.sock",
     "OPENAI_API_KEY": "sk-callers-own-openai", "ANTHROPIC_API_KEY": "sk-ant-callers-own", "LANGSMITH_API_KEY": "ls-callers-own",
-    "NVIDIA_API_KEY": "nvapi-callers-own-from-the-shell", "AWS_SECRET_ACCESS_KEY": "aws-callers-own", "GITHUB_TOKEN": "gh-callers-own",
+    "NVIDIA_API_KEY": "nvapi-" "callers-own-from-the-shell", "AWS_SECRET_ACCESS_KEY": "aws-callers-own", "GITHUB_TOKEN": "gh-callers-own",
 }  # fmt: skip
 
 

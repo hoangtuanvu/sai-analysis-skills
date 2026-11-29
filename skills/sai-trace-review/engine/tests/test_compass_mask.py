@@ -344,7 +344,7 @@ def test_a_private_key_split_across_the_blocks_of_a_message_is_hidden_wherever_i
     in the text style and in the pseudonym style of arguments; what stands beside the key is kept."""
     body = ("U3ludGhldGljIGtleSBib2R5LCBsaW5lIG9uZS4gTm90IGEgcmVhbCBrZXku",
             "U3ludGhldGljIGtleSBib2R5LCBsaW5lIHR3by4gTm90IGEgcmVhbCBrZXku")
-    blocks = [{"type": "text", "text": "-----BEGIN RSA PRIVATE KEY-----"}, {"type": "text", "text": body[0]},
+    blocks = [{"type": "text", "text": "-----BEGIN RSA PRIVATE " "KEY-----"}, {"type": "text", "text": body[0]},
               {"type": "text", "text": body[1] + "\n-----END RSA PRIVATE KEY-----"}, {"type": "text", "text": "kept"}]
     raw = edge_trace()
     observation(raw, "gen1-0001")["input"]["messages"][1]["content"] = blocks
